@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UX 指标评估工具</title>
+<style>
+:root{--navy:#17213D;--red:#C0102E;--green:#176B40;--amber:#8A5A00;--ink:#222B45;--gray:#5C6473;--lgray:#EEF1F6;--bd:#D7DBE6;}
+*{box-sizing:border-box;}
+body{margin:0;padding:24px;background:#fff;font-family:"PingFang SC","Microsoft YaHei",-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);}
+.wrap{max-width:880px;margin:0 auto;}
+h1{font-size:24px;margin:0 0 4px;}
+.sub{color:var(--gray);font-size:13.5px;margin-bottom:14px;}
+.privacy{background:#E9F5EE;border:1px solid #BBE2CC;color:#176B40;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:18px;}
+.score{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+.scard{flex:1;min-width:120px;background:var(--lgray);border-radius:12px;padding:12px 16px;text-align:center;}
+.scard b{display:block;font-size:30px;line-height:1.1;}
+.scard.g b{color:var(--green);} .scard.w b{color:var(--amber);} .scard.b b{color:var(--red);}
+.scard span{font-size:12.5px;color:var(--gray);}
+.grp{font-size:13px;font-weight:700;color:var(--red);margin:22px 0 6px;letter-spacing:.5px;}
+.metric{padding:11px 0;border-bottom:1px solid #EEF0F5;}
+.mtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.mname{font-weight:600;font-size:14px;min-width:248px;flex:none;}
+input[type=number]{width:108px;border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font-size:14px;font-family:inherit;background:#fff;}
+.unit{color:var(--gray);font-size:13px;}
+.badge{display:inline-block;padding:3px 11px;border-radius:20px;font-size:12px;font-weight:600;min-height:22px;}
+.badge.good{background:#E9F6EF;color:var(--green);}
+.badge.warn{background:#FBF1DE;color:var(--amber);}
+.badge.bad{background:#FBEAEC;color:var(--red);}
+.badge.neutral{background:#EEF1F6;color:var(--gray);}
+.bench{font-size:12px;color:var(--gray);margin-top:5px;}
+.calc{background:var(--lgray);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin:8px 0 4px;}
+.calc .t{font-size:12.5px;font-weight:600;margin-bottom:8px;color:var(--navy);}
+.calc .qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.calc label{font-size:12px;color:var(--gray);display:flex;align-items:center;gap:6px;}
+.calc input{width:64px;padding:5px 7px;font-size:13px;}
+.calc .out{font-size:13px;font-weight:600;color:var(--navy);margin-top:8px;}
+button{border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+button.primary{background:var(--red);color:#fff;}
+button.ghost{background:#fff;color:var(--navy);border:1px solid var(--bd);}
+.row{display:flex;gap:10px;margin:16px 0;flex-wrap:wrap;}
+.foot{font-size:12px;color:var(--gray);margin-top:22px;border-top:1px solid #EEF0F5;padding-top:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>UX 指标评估工具</h1>
+  <div class="sub">填入你的指标值,自动对照行业基准打分。参考:UX Pilot《UX Metrics》(HEART / GSM / CASTLE)。</div>
+  <div class="privacy">🔒 全部在浏览器本地计算,数据不会上传到任何服务器。</div>
+
+  <div class="row"><button class="ghost" id="sample">载入示例</button><button class="ghost" id="clear">清空</button></div>
+
+  <div class="score">
+    <div class="scard g"><b id="sumg">0</b><span>优 / 良好</span></div>
+    <div class="scard w"><b id="sumw">0</b><span>需关注</span></div>
+    <div class="scard b"><b id="sumb">0</b><span>告警</span></div>
+  </div>
+
+  <div class="grp">行为指标 BEHAVIORAL(用户做了什么)</div>
+
+  <div class="metric"><div class="mtop"><span class="mname">Task Success Rate 任务成功率</span><input type="number" id="task" oninput="ev()"><span class="unit">%</span><span class="badge" id="task_b"></span></div>
+    <div class="bench">基准:行业均值 <b>78%</b>;&gt;78% 优于平均,70–78% 一般,&lt;70% 严重问题。</div></div>
+
+  <div class="metric"><div class="mtop"><span class="mname">Findability / 导航成功率</span><input type="number" id="find" oninput="ev()"><span class="unit">%</span><span class="badge" id="find_b"></span></div>
+    <div class="bench">基准:树测试成功率,参照任务成功率(≥78% 好,&lt;70% 差)。</div></div>
+
+  <div class="metric"><div class="mtop"><span class="mname">Time on Task 任务耗时</span><input type="number" id="time" oninput="ev()"><span class="unit">秒</span>
+    <span class="unit" style="margin-left:8px">基线</span><input type="number" id="timebase" oninput="ev()" style="width:84px"><span class="unit">秒</span><span class="badge" id="time_b"></span></div>
+    <div class="bench">文章定位为「对比型」指标:填上基线(改版前/其它步)看快慢,不看绝对值。</div></div>
+
+  <div class="metric"><div class="mtop"><span class="mname">Error Rate 错误率</span><input type="number" id="err" oninput="ev()"><span class="unit">%</span><span class="badge" id="err_b"></span></div>
+    <div class="bench">越低越好(slip / mistake / system)。文章未给固定基准,此处为经验阈值:&lt;5% 好,5–15% 偏高,&gt;15% 过高。</div></div>
+
+  <div class="grp">态度指标 ATTITUDINAL(用户感受如何)</div>
+
+  <div class="metric"><div class="mtop"><span class="mname">SUS 系统可用性量表</span><input type="number" id="sus" oninput="ev()"><span class="unit">/100</span><span class="badge" id="sus_b"></span></div>
+    <div class="bench">基准:<b>68 = 均值(C)</b>,80+ = A,&lt;51 = F。</div>
+    <div class="calc"><div class="t">SUS 计算器(10 题,各填 1–5;奇数题正向、偶数题负向)</div>
+      <div class="qs" id="susqs"></div>
+      <div class="row" style="margin:8px 0 0"><button class="primary" id="suscalc">算 SUS</button><span class="out" id="susout"></span></div></div></div>
+
+  <div class="metric"><div class="mtop"><span class="mname">NPS 净推荐值</span><input type="number" id="nps" oninput="ev()"><span class="unit">(-100~100)</span><span class="badge" id="nps_b"></span></div>
+    <div class="bench">基准:B2B SaaS ~40,电商 20–50;&gt;0 即正向。</div>
+    <div class="calc"><div class="t">NPS 计算器(填人数)</div>
+      <div class="qs">
+        <label>推荐者(9–10)<input type="number" id="npsP"></label>
+        <label>中立(7–8)<input type="number" id="npsPa"></label>
+        <label>贬损者(0–6)<input type="number" id="npsD"></label>
+      </div>
+      <div class="row" style="margin:8px 0 0"><button class="primary" id="npscalc">算 NPS</button><span class="out" id="npsout"></span></div></div></div>
+
+  <div class="metric"><div class="mtop"><span class="mname">CSAT 满意度</span><input type="number" id="csat" oninput="ev()" step="0.1"><span class="unit">/5</span><span class="badge" id="csat_b"></span></div>
+    <div class="bench">任务后 1–5 打分;≥4 良好,3–4 一般,&lt;3 不满。配合行为指标一起看(满意度滞后)。</div></div>
+
+  <div class="grp">采纳与留存 ADOPTION / RETENTION(看趋势)</div>
+
+  <div class="metric"><div class="mtop"><span class="mname">Adoption Rate 采纳率</span><input type="number" id="adopt" oninput="ev()"><span class="unit">%</span><span class="badge" id="adopt_b"></span></div>
+    <div class="bench">(用了功能的用户 ÷ 符合条件用户)×100。无通用基准——<b>必须和留存一起看</b>,光采纳不回访=无意义。</div></div>
+
+  <div class="metric"><div class="mtop"><span class="mname">Retention Rate 留存率</span><input type="number" id="reten" oninput="ev()"><span class="unit">%</span><span class="badge" id="reten_b"></span></div>
+    <div class="bench">按 cohort(d1 / d7 / d30)。各行业差异极大,看自身趋势而非绝对值。</div></div>
+
+  <div class="row"><button class="ghost" id="print">打印 / 存 PDF</button></div>
+  <div class="foot">指标与基准参考:UX Pilot《UX Metrics》https://uxpilot.ai/blogs/ux-metrics。行为/态度分类与 SUS·NPS·CSAT·任务成功率等口径取自该文;错误率阈值为经验值。APEX 是强制使用型内部工具,留存/参与类指标会失真,建议主看 任务成功率 / 耗时 / 错误 / SUS。</div>
+</div>
+
+<script>
+function gv(id){var e=document.getElementById(id);if(!e)return null;var x=(e.value||'').trim();return x===''?null:(isNaN(+x)?null:+x);}
+function vTask(v){if(v==null)return null;if(v>=78)return['good','优于平均'];if(v>=70)return['warn','一般'];return['bad','严重问题'];}
+function vErr(v){if(v==null)return null;if(v<5)return['good','低'];if(v<=15)return['warn','偏高'];return['bad','过高'];}
+function vTime(v){if(v==null)return null;var b=gv('timebase');if(b!=null&&b>0){var c=(v-b)/b;if(c<=-0.05)return['good','比基线快 '+Math.round(-c*100)+'%'];if(c>=0.05)return['bad','比基线慢 '+Math.round(c*100)+'%'];return['warn','与基线持平'];}return['neutral','需填基线对比'];}
+function vSUS(v){if(v==null)return null;if(v>=80)return['good','A 级(优秀)'];if(v>=68)return['good','高于均值'];if(v>=51)return['warn','低于均值'];return['bad','F 级(差)'];}
+function vNPS(v){if(v==null)return null;if(v>=50)return['good','优秀'];if(v>=30)return['good','良好'];if(v>=0)return['warn','正向但偏低'];return['bad','负向'];}
+function vCSAT(v){if(v==null)return null;if(v>=4)return['good','满意'];if(v>=3)return['warn','一般'];return['bad','不满'];}
+function vCtx(v){if(v==null)return null;return['neutral','看趋势'];}
+var M=[['task',vTask],['find',vTask],['time',vTime],['err',vErr],['sus',vSUS],['nps',vNPS],['csat',vCSAT],['adopt',vCtx],['reten',vCtx]];
+function ev(){var g=0,w=0,b=0;M.forEach(function(m){var v=gv(m[0]);var r=m[1](v);var el=document.getElementById(m[0]+'_b');if(!el)return;if(!r||v==null){el.className='badge';el.textContent='';return;}el.className='badge '+r[0];el.textContent=r[1];if(r[0]==='good')g++;else if(r[0]==='warn')w++;else if(r[0]==='bad')b++;});document.getElementById('sumg').textContent=g;document.getElementById('sumw').textContent=w;document.getElementById('sumb').textContent=b;}
+(function(){var c=document.getElementById('susqs');var h='';for(var i=1;i<=10;i++){h+='<label>Q'+i+(i%2?'(正)':'(负)')+'<input type="number" id="q'+i+'" min="1" max="5"></label>';}c.innerHTML=h;})();
+document.getElementById('suscalc').onclick=function(){var sum=0;for(var i=1;i<=10;i++){var v=gv('q'+i);if(v==null||v<1||v>5){document.getElementById('susout').textContent='请把 10 题都填 1–5';return;}sum+=(i%2===1)?(v-1):(5-v);}var s=Math.round(sum*2.5);document.getElementById('sus').value=s;document.getElementById('susout').textContent='SUS = '+s;ev();};
+document.getElementById('npscalc').onclick=function(){var p=gv('npsP')||0,pa=gv('npsPa')||0,d=gv('npsD')||0,t=p+pa+d;if(t<=0){document.getElementById('npsout').textContent='请填人数';return;}var n=Math.round((p-d)/t*100);document.getElementById('nps').value=n;document.getElementById('npsout').textContent='NPS = '+n+'(共 '+t+' 人)';ev();};
+document.getElementById('sample').onclick=function(){var s={task:68,find:82,time:55,timebase:40,err:18,sus:61,nps:15,csat:3.4,adopt:30,reten:45};for(var k in s){document.getElementById(k).value=s[k];}ev();};
+document.getElementById('clear').onclick=function(){document.querySelectorAll('input[type=number]').forEach(function(e){e.value='';});document.getElementById('susout').textContent='';document.getElementById('npsout').textContent='';ev();};
+document.getElementById('print').onclick=function(){window.print();};
+ev();
+</script>
+</body>
+</html>

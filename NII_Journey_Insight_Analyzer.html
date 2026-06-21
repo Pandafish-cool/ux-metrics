@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NII Journey · User Insight Analyzer</title>
+<style>
+*{box-sizing:border-box;}
+body{margin:0;background:#F4F6FB;color:#1A2236;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,"PingFang SC",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
+.page{max-width:1000px;margin:0 auto;padding:28px 22px 64px;}
+.hero{background:linear-gradient(135deg,#1f2e52 0%,#0e1730 100%);border-radius:20px;padding:32px 34px;color:#fff;box-shadow:0 14px 34px rgba(14,23,48,.16);}
+.hero .pill{display:inline-block;background:rgba(255,255,255,.12);color:#d6e0ff;font-size:12px;font-weight:600;padding:5px 13px;border-radius:20px;letter-spacing:.4px;}
+.hero h1{font-size:31px;margin:14px 0 7px;font-weight:700;letter-spacing:-.4px;}
+.hero p{color:#aab6d6;font-size:15px;margin:0;max-width:660px;line-height:1.55;}
+.hero .chips{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;}
+.hero .chip{font-size:12px;color:#cfd8f0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);padding:6px 13px;border-radius:9px;}
+.toolbar{display:flex;gap:10px;margin:22px 0;flex-wrap:wrap;}
+.btn{border:none;border-radius:11px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s;}
+.btn.primary{background:#C8102E;color:#fff;box-shadow:0 5px 14px rgba(200,16,46,.26);}
+.btn.primary:hover{background:#a90d27;}
+.btn.ghost{background:#fff;color:#1A2236;border:1px solid #E2E6F0;}
+.btn.ghost:hover{border-color:#C8102E;color:#C8102E;}
+.btn.sm{padding:7px 14px;font-size:13px;}
+.castle{padding:0;}
+.castle summary{display:flex;align-items:center;gap:12px;padding:22px 26px;cursor:pointer;list-style:none;}
+.castle summary::-webkit-details-marker{display:none;}
+.castle summary h2{font-size:18px;margin:0;font-weight:700;}
+.castle summary .exp{margin-left:auto;font-size:15px;color:#9aa1b2;transition:.2s;}
+.castle[open] summary .exp{transform:rotate(180deg);}
+.fpill{background:#F1ECFB;color:#6D28D9;font-size:11px;font-weight:800;padding:5px 11px;border-radius:7px;letter-spacing:.5px;text-transform:uppercase;}
+.castle .smut,.castle .grid2,.castle .gnote{margin-left:26px;margin-right:26px;}
+.castle .smut{margin-top:0;margin-bottom:14px;}
+.castle .gnote{margin-top:14px;margin-bottom:24px;color:#6D28D9;}
+.cd{display:inline-flex;width:24px;height:24px;border-radius:7px;background:#6D28D9;color:#fff;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none;}
+.gitem.pri{background:#FAF7FE;border-color:#E2D5F7;}
+.tagq.pri{background:#F1ECFB;color:#6D28D9;}
+.card{background:#fff;border:1px solid #E8EBF3;border-radius:18px;padding:24px 26px;margin-bottom:18px;box-shadow:0 2px 12px rgba(16,24,48,.045);}
+.shead{display:flex;align-items:center;gap:12px;}
+.snum{width:30px;height:30px;border-radius:9px;background:#14213E;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:none;}
+.shead h2{font-size:18px;margin:0;font-weight:700;}
+.shead.light h2{font-size:17px;}
+.smut{color:#6B7280;font-size:13.5px;margin:9px 0 16px;}
+.smut2{color:#8a93a6;font-size:12.5px;margin-left:auto;}
+.guide{background:#F7F9FD;border:1px solid #E8EBF3;border-radius:14px;padding:16px 18px;margin-bottom:18px;}
+.guide .gt{font-size:13.5px;font-weight:700;margin-bottom:12px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.gitem{background:#fff;border:1px solid #E8EBF3;border-radius:11px;padding:12px 14px;}
+.gh{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.gd{font-size:12.5px;color:#5b6478;line-height:1.5;}
+.gd b{color:#14213E;}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;}
+.dot.req{background:#C8102E;}.dot.opt{background:#B9BEC9;}
+.tagq{font-size:10px;font-weight:700;padding:2px 9px;border-radius:6px;text-transform:uppercase;letter-spacing:.3px;margin-left:auto;}
+.tagq.req{background:#FCEBEC;color:#B91C1C;}.tagq.opt{background:#EEF1F6;color:#6B7280;}
+.gnote{font-size:12px;color:#15803D;margin-top:12px;}
+table{width:100%;border-collapse:separate;border-spacing:0;}
+th{font-size:11px;color:#7a8398;text-align:left;padding:8px 10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
+td{padding:4px 6px;}
+td input{width:100%;border:1px solid #E2E6F0;border-radius:9px;padding:9px 10px;font-size:14px;font-family:inherit;transition:.12s;}
+td input:focus{outline:none;border-color:#C8102E;box-shadow:0 0 0 3px rgba(200,16,46,.12);}
+td input.jn{font-weight:600;}
+.rd{color:#C8102E;}.od{color:#B9BEC9;}
+.del{background:none;border:none;color:#9aa1b2;cursor:pointer;font-size:17px;padding:4px 9px;border-radius:7px;}
+.del:hover{background:#F4F6FB;color:#C8102E;}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:14px;}
+.mcell label{display:block;font-size:13px;font-weight:600;margin-bottom:5px;}
+.mcell input{width:100%;border:1px solid #E2E6F0;border-radius:9px;padding:9px 11px;font-size:14px;font-family:inherit;}
+.mcell input:focus{outline:none;border-color:#C8102E;box-shadow:0 0 0 3px rgba(200,16,46,.12);}
+.mcell .bk{font-size:11.5px;color:#8a93a6;margin-top:5px;line-height:1.4;}
+.err{color:#C8102E;font-size:13px;margin-top:12px;}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin-bottom:18px;}
+.stat{background:#fff;border:1px solid #E8EBF3;border-radius:16px;padding:18px 20px;box-shadow:0 2px 10px rgba(16,24,48,.04);}
+.stat .v{font-size:30px;font-weight:800;letter-spacing:-.6px;line-height:1.1;}
+.stat .l{font-size:12.5px;color:#6B7280;margin-top:4px;}
+.stat.accent .v{color:#C8102E;}
+.frow{display:flex;align-items:center;gap:14px;margin:9px 0;}
+.flab{width:260px;font-size:13.5px;flex:none;color:#2a3550;display:flex;align-items:center;}
+.flab.hot{color:#C8102E;font-weight:700;}
+.btag{font-size:9.5px;font-weight:800;color:#C8102E;background:#FCEBEC;padding:2px 7px;border-radius:5px;margin-left:8px;letter-spacing:.3px;}
+.ftrack{flex:1;background:#EEF1F8;border-radius:8px;height:30px;overflow:hidden;}
+.fbar{height:100%;background:#2E5AAC;border-radius:8px;min-width:6px;}
+.fbar.hot{background:#C8102E;}
+.fval{width:52px;text-align:right;font-size:14px;font-weight:700;}
+.fdrop{width:92px;font-size:12px;color:#8a93a6;}
+.rblock{border:1px solid;border-radius:14px;padding:14px 17px;margin-bottom:12px;}
+.rhead{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;}
+.ritem{font-size:14px;padding:5px 0;line-height:1.45;}
+.ritem b{color:#14213E;}
+.mrow{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:12px;background:#F7F9FD;margin-bottom:8px;}
+.mrow .mn{flex:1;font-size:14px;}
+.mrow .mn b{font-size:15px;}
+.mrow .mn .mu{color:#8a93a6;font-size:12.5px;margin-left:4px;}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:20px;font-size:12.5px;font-weight:700;}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;}
+.badge.good{background:#E7F6EC;color:#15803D;}.badge.warn{background:#FBF1DD;color:#B45309;}.badge.bad{background:#FCEBEC;color:#B91C1C;}.badge.neutral{background:#EEF1F6;color:#6B7280;}
+.ins{display:flex;gap:12px;padding:13px 16px;border-radius:12px;margin-bottom:10px;align-items:flex-start;border:1px solid #EBEEF5;}
+.tag{flex:none;font-size:10px;font-weight:800;letter-spacing:.4px;padding:4px 10px;border-radius:7px;margin-top:1px;background:#fff;}
+.itxt{font-size:14px;line-height:1.5;}
+.take{padding:16px 18px;background:linear-gradient(135deg,#1f2e52,#0e1730);color:#fff;font-size:14.5px;font-weight:600;border-radius:13px;margin-top:6px;line-height:1.5;}
+.foot{font-size:12px;color:#7a8398;margin-top:24px;line-height:1.55;}
+#run{display:inline-flex;align-items:center;gap:8px;}
+.ico{display:inline-block;vertical-align:middle;}
+.btn{transition:transform .15s ease,box-shadow .15s ease,background .15s ease,border-color .15s ease,color .15s ease;}
+.btn:hover{transform:translateY(-1px);}
+.btn.primary:hover{box-shadow:0 9px 22px rgba(200,16,46,.34);}
+.hero{position:relative;overflow:hidden;}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.07) 1px,transparent 1.5px);background-size:22px 22px;opacity:.55;pointer-events:none;}
+.hero::after{content:"";position:absolute;top:-130px;right:-90px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(120,150,255,.30),rgba(120,150,255,0) 70%);pointer-events:none;}
+.hero>*{position:relative;z-index:1;}
+#result .card{transition:box-shadow .2s ease,transform .2s ease;}
+#result .card:hover{box-shadow:0 10px 28px rgba(16,24,48,.10);transform:translateY(-2px);}
+.stat{transition:transform .2s ease,box-shadow .2s ease;}
+.stat:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,24,48,.09);}
+.statico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;}
+.sico{width:30px;height:30px;border-radius:9px;background:#EEF1F8;color:#1f2e52;display:inline-flex;align-items:center;justify-content:center;flex:none;}
+#result{animation:fadeUp .5s cubic-bezier(.22,1,.36,1) both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+.fbar{transition:width .6s cubic-bezier(.22,1,.36,1);}
+::selection{background:rgba(200,16,46,.16);}
+@media print{.toolbar,.editor,.btn,.hero .chips,.castle{display:none;}body{background:#fff;}.card{box-shadow:none;}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hero">
+    <span class="pill">NII UNIFIED JOURNEY</span>
+    <h1>User Insight Analyzer</h1>
+    <p>Turn per-step behaviour data and overall UX metrics into combined user insights — pain points, opportunities and strengths, mapped to the CASTLE framework.</p>
+    <div class="chips"><span class="chip">Runs locally · no upload</span><span class="chip">Benchmarks: UX Pilot — UX Metrics</span><span class="chip">CASTLE for mandatory-use tools</span></div>
+  </div>
+
+  <div class="toolbar"><button class="btn ghost" id="sample">Load sample</button><button class="btn ghost" id="clearnum">Clear</button><button class="btn primary" id="run"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13 2 4 13h6l-1 9 9-13h-6z"/></svg>Analyze</button></div>
+
+  <details class="card castle" open>
+    <summary><span class="fpill">Framework</span><h2>What is CASTLE?</h2><span class="exp">▾</span></summary>
+    <p class="smut">An NN/g framework for measuring the UX of <b>enterprise / mandatory-use software</b>. Standard metrics (NPS, retention, engagement) mislead when users have no choice — CASTLE refocuses on what matters for expert, required use. It is an acronym for six dimensions:</p>
+    <div class="grid2">
+      <div class="gitem"><div class="gh"><span class="cd">C</span>Cognitive Load</div><div class="gd">Mental effort to operate the screen. <b>APEX:</b> dense treasury screens, many parameters.</div></div>
+      <div class="gitem"><div class="gh"><span class="cd">A</span>Advanced Feature Usage</div><div class="gd">Powerful features used vs the slow manual way / Excel. <b>APEX:</b> reveals workarounds.</div></div>
+      <div class="gitem"><div class="gh"><span class="cd">S</span>Satisfaction</div><div class="gd">Contentment — mostly reducing frustration. <b>APEX:</b> matters even when use is forced.</div></div>
+      <div class="gitem pri"><div class="gh"><span class="cd">T</span>Task Efficiency<span class="tagq pri">priority</span></div><div class="gd">Time + steps for core tasks. <b>APEX:</b> biggest cost lever for repetitive expert work.</div></div>
+      <div class="gitem"><div class="gh"><span class="cd">L</span>Learnability</div><div class="gd">Speed for new users to get proficient. <b>APEX:</b> onboarding to a complex tool.</div></div>
+      <div class="gitem pri"><div class="gh"><span class="cd">E</span>Errors<span class="tagq pri">priority</span></div><div class="gd">Frequency + severity of mistakes. <b>APEX:</b> the risk floor in financial operations.</div></div>
+    </div>
+    <div class="gnote">For APEX (mandatory-use), prioritise <b>T (Task Efficiency)</b> &amp; <b>E (Errors)</b>. This tool’s columns and the insight tags map back to these dimensions.</div>
+  </details>
+
+  <section class="card editor">
+    <div class="shead"><span class="snum">1</span><h2>Journey behaviour data</h2></div>
+    <p class="smut">The 7 NII steps are pre-loaded — edit names and numbers as needed.</p>
+    <div class="guide">
+      <div class="gt">What each column means &amp; why it matters</div>
+      <div class="grid2">
+        <div class="gitem"><div class="gh"><span class="dot req"></span>Reached<span class="tagq req">required</span></div><div class="gd">People who got to this step. Powers <b>completion rate (Task Success)</b>, drop-off and recoverable users — the foundation of every output.</div></div>
+        <div class="gitem"><div class="gh"><span class="dot req"></span>Time (s)<span class="tagq req">req · APEX</span></div><div class="gd">Avg seconds on this step → finds the slowest step (<b>Task Efficiency</b>). Power users repeat it daily, so small friction × high frequency = big cost.</div></div>
+        <div class="gitem"><div class="gh"><span class="dot req"></span>Errors<span class="tagq req">req · APEX</span></div><div class="gd">Failed validations / errors on this step (<b>Error Rate</b>) → finds the most error-prone step. In treasury, errors are high-stakes — the risk floor.</div></div>
+        <div class="gitem"><div class="gh"><span class="dot opt"></span>Satisfaction (1–5)<span class="tagq opt">optional</span></div><div class="gd">User rating of this step (<b>Satisfaction</b>). Adds the “feel” dimension; the tool still runs without it.</div></div>
+      </div>
+      <div class="gnote">✓ All three required fields come straight from audit logs — no new instrumentation needed.</div>
+    </div>
+    <table><thead><tr><th>Journey step</th><th>Reached <span class="rd">●</span></th><th>Time (s) <span class="rd">●</span></th><th>Errors <span class="rd">●</span></th><th>Satisfaction 1–5 <span class="od">○</span></th><th></th></tr></thead><tbody id="jtb"></tbody></table>
+    <div class="toolbar" style="margin:14px 0 0"><button class="btn ghost sm" id="addstep">+ Add step</button></div>
+  </section>
+
+  <section class="card editor">
+    <div class="shead"><span class="snum">2</span><h2>Overall UX metrics</h2></div>
+    <p class="smut">Scored against industry benchmarks. Optional — leave a field blank to skip it.</p>
+    <div class="mgrid">
+      <div class="mcell"><label>Task Success Rate (%)</label><input type="number" id="m_task"><div class="bk">benchmark 78%; &lt;70% serious. Blank = use funnel completion.</div></div>
+      <div class="mcell"><label>SUS (0–100)</label><input type="number" id="m_sus"><div class="bk">68 = average, 80+ = A, &lt;51 = F</div></div>
+      <div class="mcell"><label>NPS (-100–100)</label><input type="number" id="m_nps"><div class="bk">B2B SaaS ~40; &gt;0 positive</div></div>
+      <div class="mcell"><label>CSAT (1–5)</label><input type="number" id="m_csat" step="0.1"><div class="bk">≥4 good, &lt;3 poor</div></div>
+    </div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <div id="result" style="display:none">
+    <div class="stats" id="stats"></div>
+    <section class="card"><div class="shead light"><span class="sico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4-2v-5z"/></svg></span><h2>Funnel</h2><span class="smut2">reached per step · bottleneck highlighted</span></div><div id="funnel" style="margin-top:10px"></div></section>
+    <section class="card"><div class="shead light"><span class="sico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7h12M6 12h12M6 17h8"/></svg></span><h2>Behaviour report</h2></div><div id="report" style="margin-top:14px"></div></section>
+    <section class="card"><div class="shead light"><span class="sico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 21V11M12 21V4M19 21v-6"/></svg></span><h2>UX metrics scorecard</h2></div><div id="scorecard" style="margin-top:14px"></div></section>
+    <section class="card"><div class="shead light"><span class="sico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.5 1 .5 1.6h6c0-.6 0-1.2.5-1.6A6 6 0 0 0 12 3z"/></svg></span><h2>Combined user insights</h2></div><div id="insights" style="margin-top:14px"></div></section>
+    <div class="toolbar"><button class="btn ghost" id="print">Print / Save PDF</button></div>
+  </div>
+
+  <p class="foot">Metric definitions &amp; benchmarks: UX Pilot “UX Metrics” (HEART / GSM / CASTLE). “Recoverable users” = reached × drop-off. APEX is a mandatory-use internal tool, so engagement/retention metrics mislead — prioritise Task Efficiency, Errors, Task Success and SUS.</p>
+</div>
+
+<script>
+var STEPS=[
+ {name:'1 · Set up Exercise & Scenario',reached:1000,time:45,err:8,sat:3.8},
+ {name:'2 · Assumption management',reached:950,time:60,err:15,sat:3.5},
+ {name:'3 · Market data / upload',reached:880,time:30,err:10,sat:3.6},
+ {name:'4 · Report generation (run)',reached:820,time:120,err:70,sat:2.6},
+ {name:'5 · Review results',reached:640,time:40,err:12,sat:3.4},
+ {name:'6 · Apply adjustments / Overlay',reached:560,time:50,err:18,sat:3.2},
+ {name:'7 · Submission',reached:520,time:25,err:6,sat:3.9}
+];
+var SAMPLE_M={sus:58,nps:10,csat:3.2};
+var IC={target:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',layers:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',trend:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>'};
+function esc(s){return (s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function pct(x){return Math.round(x*100)+'%';}
+function numv(el){if(!el)return null;var x=(el.value||'').trim();return x===''?null:(isNaN(+x)?null:+x);}
+function gv(id){return numv(document.getElementById(id));}
+function rowHTML(s){return '<tr>'+
+  '<td><input class="jn" value="'+esc(s.name||'')+'"></td>'+
+  '<td><input class="jr" type="number" value="'+(s.reached!=null?s.reached:'')+'"></td>'+
+  '<td><input class="jtm" type="number" value="'+(s.time!=null?s.time:'')+'"></td>'+
+  '<td><input class="je" type="number" value="'+(s.err!=null?s.err:'')+'"></td>'+
+  '<td><input class="js" type="number" step="0.1" value="'+(s.sat!=null?s.sat:'')+'"></td>'+
+  '<td><button class="del" onclick="this.closest(\'tr\').remove()">×</button></td></tr>';}
+function render(steps){document.getElementById('jtb').innerHTML=steps.map(rowHTML).join('');}
+function readRows(){var rows=[];document.querySelectorAll('#jtb tr').forEach(function(tr){var n=tr.querySelector('.jn').value.trim();var r=numv(tr.querySelector('.jr'));if(!n||r==null)return;rows.push({name:n,reached:r,time:numv(tr.querySelector('.jtm')),errors:numv(tr.querySelector('.je')),sat:numv(tr.querySelector('.js'))});});return rows;}
+function amax(a){var bi=-1,bv=-Infinity;a.forEach(function(d,i){if(d!=null&&d>bv){bv=d;bi=i;}});return bi;}
+function amin(a){var bi=-1,bv=Infinity;a.forEach(function(d,i){if(d!=null&&d<bv){bv=d;bi=i;}});return bi;}
+function vTask(v){if(v==null)return null;if(v>=78)return['good','above average'];if(v>=70)return['warn','around average'];return['bad','serious problem'];}
+function vSUS(v){if(v==null)return null;if(v>=80)return['good','A (excellent)'];if(v>=68)return['good','above average'];if(v>=51)return['warn','below average'];return['bad','F (poor)'];}
+function vNPS(v){if(v==null)return null;if(v>=50)return['good','excellent'];if(v>=30)return['good','good'];if(v>=0)return['warn','positive but low'];return['bad','negative'];}
+function vCSAT(v){if(v==null)return null;if(v>=4)return['good','satisfied'];if(v>=3)return['warn','neutral'];return['bad','dissatisfied'];}
+function stat(v,l,cls,icon,col){return '<div class="stat '+(cls||'')+'"><div class="statico" style="background:'+(col||'#1f2e52')+'1a;color:'+(col||'#1f2e52')+'">'+(icon||'')+'</div><div class="v">'+v+'</div><div class="l">'+l+'</div></div>';}
+
+function analyze(){
+  document.getElementById('err').textContent='';
+  var rows=readRows();
+  if(rows.length<2){document.getElementById('err').textContent='Enter at least 2 steps with a name and Reached count.';document.getElementById('result').style.display='none';return;}
+  var reached=rows.map(function(r){return r.reached;});
+  var first=reached[0],last=reached[reached.length-1],completion=first?last/first:0;
+  var drops=rows.map(function(r,i){return i<rows.length-1?(r.reached-rows[i+1].reached)/r.reached:null;});
+  var recov=rows.map(function(r,i){return drops[i]!=null?Math.round(r.reached*drops[i]):null;});
+  var biDrop=amax(drops),biRec=amax(recov),si=amax(rows.map(function(r){return r.time;})),ei=amax(rows.map(function(r){return r.errors;}));
+  var smooth=amin(drops),fast=amin(rows.map(function(r){return r.time;})),satHi=amax(rows.map(function(r){return r.sat;})),satLo=amin(rows.map(function(r){return r.sat;}));
+  var mx=Math.max.apply(null,reached);
+  var nm=function(i){return 'Step '+(i+1)+' “'+esc(rows[i].name.replace(/^\d+\s*·\s*/,''))+'”';};
+
+  document.getElementById('stats').innerHTML=stat(pct(completion),'Journey completion','accent',IC.target,'#C8102E')+stat(rows.length,'Steps measured','',IC.layers,'#1D4ED8')+stat('~'+(biRec>=0?recov[biRec]:0),'Recoverable users (biggest opportunity)','',IC.trend,'#15803D');
+
+  document.getElementById('funnel').innerHTML=rows.map(function(r,i){var w=Math.round(100*r.reached/mx),hot=(i===biRec);var dt=drops[i]!=null?('−'+pct(drops[i])+' to next'):'';return '<div class="frow"><div class="flab '+(hot?'hot':'')+'">'+esc(r.name)+(hot?'<span class="btag">BOTTLENECK</span>':'')+'</div><div class="ftrack"><div class="fbar '+(hot?'hot':'')+'" style="width:0" data-w="'+w+'"></div></div><div class="fval">'+r.reached+'</div><div class="fdrop">'+dt+'</div></div>';}).join('');
+  requestAnimationFrame(function(){document.querySelectorAll('#funnel .fbar').forEach(function(b){b.style.width=b.getAttribute('data-w')+'%';});});
+
+  function block(title,color,bg,items){items=items.filter(Boolean);if(!items.length)return '';return '<div class="rblock" style="background:'+bg+';border-color:'+color+'44"><div class="rhead" style="color:'+color+'">'+title+'</div>'+items.map(function(s){return '<div class="ritem">'+s+'</div>';}).join('')+'</div>';}
+  var pain=[biDrop>=0?'Biggest drop-off: '+nm(biDrop)+' loses <b>'+pct(drops[biDrop])+'</b>':'',si>=0?'Slowest: '+nm(si)+' <b>'+rows[si].time+'s</b>':'',ei>=0?'Most errors: '+nm(ei)+' <b>'+rows[ei].errors+'</b>':'',(satLo>=0&&satLo!==satHi)?'Lowest satisfaction: '+nm(satLo)+' <b>'+rows[satLo].sat+'/5</b>':''];
+  var high=[smooth>=0?'Smoothest: '+nm(smooth)+' lowest drop <b>'+pct(drops[smooth])+'</b>':'',(fast>=0&&fast!==si)?'Fastest: '+nm(fast)+' <b>'+rows[fast].time+'s</b>':'',(satHi>=0&&satHi!==satLo)?'Highest satisfaction: '+nm(satHi)+' <b>'+rows[satHi].sat+'/5</b>':''];
+  var opp=[(biRec>=0&&recov[biRec]>0)?'<b>Biggest prize:</b> fixing '+nm(biRec)+' could recover ~<b>'+recov[biRec]+' users</b> ('+rows[biRec].reached+' reached × '+pct(drops[biRec])+' drop) — highest ROI':'',(ei>=0&&rows[ei].errors>0&&ei!==biRec)?'<b>Quick win:</b> '+nm(ei)+' has the most errors — a contained, visible fix':'',smooth>=0?'<b>Pattern to reuse:</b> '+nm(smooth)+' works well — copy its interaction/copy to weaker steps':''];
+  document.getElementById('report').innerHTML=block('Pain points','#B91C1C','#FDF2F3',pain)+block('Highlights','#15803D','#EFF8F1',high)+block('Opportunities','#B45309','#FDF6E9',opp);
+
+  var task=gv('m_task');if(task==null){task=Math.round(completion*100);}
+  var sus=gv('m_sus'),nps=gv('m_nps'),csat=gv('m_csat');
+  var mlist=[['Task Success Rate',task,task+'%',vTask(task),(gv('m_task')==null?'from funnel':'')],['SUS',sus,sus+'/100',vSUS(sus),''],['NPS',nps,(nps),vNPS(nps),''],['CSAT',csat,csat+'/5',vCSAT(csat),'']];
+  document.getElementById('scorecard').innerHTML=mlist.map(function(m){if(m[1]==null)return '';var v=m[3];return '<div class="mrow"><span class="mn"><b>'+m[0]+'</b> '+m[2]+(m[4]?' <span class="mu">('+m[4]+')</span>':'')+'</span><span class="badge '+v[0]+'">'+v[1]+'</span></div>';}).join('');
+
+  var I=[];
+  function ins(tag,col,bg,text){I.push('<div class="ins" style="background:'+bg+'"><span class="tag" style="color:'+col+'">'+tag+'</span><span class="itxt">'+text+'</span></div>');}
+  if(biRec>=0){var dims=[];if(si===biRec)dims.push('Task Efficiency');if(ei===biRec)dims.push('Errors');if(satLo===biRec)dims.push('Cognitive Load / Satisfaction');ins('BOTTLENECK','#B91C1C','#FDF2F3',nm(biRec)+' is the journey bottleneck'+(dims.length?' — weak on '+dims.join(', '):'')+'. ~'+recov[biRec]+' users recoverable.');}
+  if(task<70)ins('METRIC','#B91C1C','#FDF2F3','Task success '+task+'% is well below the 78% benchmark — '+(100-task)+'% never finish the journey.');
+  else if(task<78)ins('METRIC','#B45309','#FDF6E9','Task success '+task+'% is around the 78% benchmark — room to improve.');
+  if(sus!=null&&sus<68&&biRec>=0)ins('COMBINED','#1D4ED8','#EAF0FE','Below-average usability (SUS '+sus+', benchmark 68) lines up with the friction at '+nm(biRec)+' — cutting its time/errors is the most direct lever to lift SUS.');
+  if(task>=70&&((sus!=null&&sus<68)||(csat!=null&&csat<3.5)))ins('COMBINED','#1D4ED8','#EAF0FE','Users can complete the task but don’t enjoy it (success OK, SUS/CSAT low) — the issue is perceived effort, not capability. Look at cognitive load and step count.');
+  if(smooth>=0)ins('STRENGTH','#15803D','#EFF8F1',nm(smooth)+' is the journey’s strength'+(satHi===smooth?' (smoothest + most satisfied)':' (smoothest)')+' — reuse its pattern on weaker steps and other APEX products.');
+  var castle=[];if(si>=0)castle.push('Task Efficiency');if(ei>=0&&rows[ei].errors>0)castle.push('Errors');if(satLo>=0)castle.push('Cognitive Load / Satisfaction');if(sus!=null&&sus<68)castle.push('Satisfaction (SUS)');
+  var uc=castle.filter(function(x,i){return castle.indexOf(x)===i;});
+  if(uc.length)ins('CASTLE','#6D28D9','#F1ECFB','CASTLE lens — dimensions under stress: '+uc.join(', ')+'. APEX is mandatory-use, so prioritise Task Efficiency & Errors.');
+  if(biRec>=0)ins('SCALE','#475569','#F1F4F9',nm(biRec)+' is a shared module — the same issue likely exists in BSP / Capital planning. Fixing it in the unified journey fixes it across products.');
+  document.getElementById('insights').innerHTML=I.join('')+(biRec>=0?'<div class="take">Takeaway — prioritise '+nm(biRec)+' (recover ~'+recov[biRec]+' users; lifts SUS &amp; task success), and reuse '+(smooth>=0?nm(smooth):'the best step')+'’s pattern across the journey and other APEX products.</div>':'');
+  document.getElementById('result').style.display='block';
+}
+render(STEPS);
+document.getElementById('m_sus').value=SAMPLE_M.sus;document.getElementById('m_nps').value=SAMPLE_M.nps;document.getElementById('m_csat').value=SAMPLE_M.csat;
+document.getElementById('run').onclick=analyze;
+document.getElementById('sample').onclick=function(){render(STEPS);document.getElementById('m_task').value='';document.getElementById('m_sus').value=SAMPLE_M.sus;document.getElementById('m_nps').value=SAMPLE_M.nps;document.getElementById('m_csat').value=SAMPLE_M.csat;analyze();};
+document.getElementById('clearnum').onclick=function(){document.querySelectorAll('#jtb input[type=number]').forEach(function(e){e.value='';});['m_task','m_sus','m_nps','m_csat'].forEach(function(id){document.getElementById(id).value='';});document.getElementById('result').style.display='none';};
+document.getElementById('addstep').onclick=function(){document.getElementById('jtb').insertAdjacentHTML('beforeend',rowHTML({name:'New step'}));};
+document.getElementById('print').onclick=function(){window.print();};
+analyze();
+</script>
+</body>
+</html>

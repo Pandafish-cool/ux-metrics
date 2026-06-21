@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>体验数据 · 一键分析</title>
+<style>
+:root{--navy:#17213D;--red:#C0102E;--blue:#1F6FC0;--green:#1E8A53;--ink:#222B45;--gray:#5C6473;--lgray:#EEF1F6;--bd:#D7DBE6;}
+*{box-sizing:border-box;}
+body{margin:0;padding:24px;background:#fff;}
+.ux-tool{font-family:"PingFang SC","Microsoft YaHei",-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);max-width:940px;margin:0 auto;}
+.ux-tool h1{font-size:24px;margin:0 0 4px;}
+.ux-tool h3{font-size:16px;margin:22px 0 10px;color:var(--navy);}
+.ux-tool .sub{color:var(--gray);font-size:13.5px;margin-bottom:14px;}
+.privacy{background:#E9F5EE;border:1px solid #BBE2CC;color:#176B40;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px;}
+.panel{background:var(--lgray);border:1px solid var(--bd);border-radius:14px;padding:18px;}
+.panel label{display:block;font-size:13px;font-weight:600;margin:10px 0 5px;color:var(--ink);}
+.panel input[type=text],.panel textarea{width:100%;border:1px solid var(--bd);border-radius:8px;padding:9px 11px;font-size:14px;font-family:inherit;background:#fff;}
+.panel textarea{resize:vertical;line-height:1.5;}
+.hint{font-size:12px;color:var(--gray);font-weight:400;margin-left:4px;}
+.row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;}
+button{border:none;border-radius:8px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;}
+button.primary{background:var(--red);color:#fff;}
+button.ghost{background:#fff;color:var(--navy);border:1px solid var(--bd);}
+.errmsg{color:var(--red);font-size:13px;margin-top:8px;}
+.bignum{display:flex;align-items:baseline;gap:12px;margin:6px 0 4px;}
+.bignum .big{font-size:46px;font-weight:800;color:var(--red);line-height:1;}
+.bignum small{font-size:14px;color:var(--gray);}
+.bignum .note{font-size:13px;color:var(--gray);margin-left:auto;}
+.frow{display:flex;align-items:center;gap:12px;margin:7px 0;}
+.flab{width:240px;font-size:13.5px;color:var(--ink);flex:none;}
+.flab.hot{color:var(--red);font-weight:700;}
+.ftrack{flex:1;background:#E8EBF2;border-radius:6px;height:26px;overflow:hidden;}
+.fbar{height:100%;background:var(--blue);border-radius:6px;min-width:4px;}
+.fbar.hot{background:var(--red);}
+.fval{width:62px;text-align:right;font-size:13.5px;font-weight:600;}
+.concl{border:1px solid var(--bd);border-radius:12px;overflow:hidden;}
+.cl{padding:11px 16px;font-size:14px;border-bottom:1px solid #EEF0F5;}
+.cl b{color:var(--navy);}
+.cl.pain{background:#FBEAEC;} .cl.pain b{color:var(--red);}
+.cl.good{background:#EAF6EF;} .cl.good b{color:var(--green);}
+.take{padding:14px 16px;background:var(--navy);color:#fff;font-size:15px;font-weight:600;}
+@media print{.panel,.row,.privacy,.sub{display:none;}}
+</style>
+</head>
+<body>
+<div class="ux-tool">
+  <h1>体验数据 · 一键分析</h1>
+  <div class="sub">上传或粘贴一个流程的数据,自动算出完成率、漏斗、瓶颈和结论。</div>
+  <div class="privacy">🔒 所有计算都在你浏览器本地完成,数据不会上传到任何服务器。</div>
+
+  <div class="panel">
+    <label>流程名称</label>
+    <input type="text" id="flow" placeholder="如:NII · 创建 run">
+    <label>数据 <span class="hint">CSV 每行:步骤名称, 到达人数, 耗时秒〔可选〕, 报错次数〔可选〕, 满意度1-5〔可选〕</span></label>
+    <textarea id="csv" rows="7" placeholder="进入入口,1000,8,5,4.5&#10;选 exercise/scenario,920,15,12,3.8&#10;设置参数,700,55,60,2.4"></textarea>
+    <div class="row">
+      <input type="file" id="file" accept=".csv,.txt">
+      <button class="ghost" id="sample">载入示例</button>
+      <button class="primary" id="run">分析</button>
+    </div>
+    <div class="errmsg" id="err"></div>
+  </div>
+
+  <div id="result" style="display:none">
+    <div class="bignum"><span class="big" id="comp"></span><small>整体完成率</small><span class="note" id="compsub"></span></div>
+    <h3>漏斗 — 每步到达人数</h3>
+    <div id="funnel"></div>
+    <h3>反馈报告(痛点 · 亮点 · 机遇)</h3>
+    <div class="concl" id="concl"></div>
+    <div class="row">
+      <button class="ghost" id="copy">复制结论</button>
+      <button class="ghost" id="print">打印 / 存 PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var SAMPLE="进入入口,1000,8,5,4.5\n选 exercise/scenario,920,15,12,3.8\n上传/选数据,780,40,30,3.0\n设置参数,700,55,60,2.4\n触发计算,550,12,20,3.5\n看报告(完成),500,20,8,4.2";
+  function num(x){x=(x||'').trim();return x===''?null:(isNaN(+x)?null:+x);}
+  function esc(s){return (s||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  function pct(x){return Math.round(x*100)+'%';}
+  function parse(text){
+    var rows=[];
+    text.split(/\r?\n/).forEach(function(line){
+      line=line.trim(); if(!line) return;
+      var f=line.split(/[,\t，]/).map(function(s){return s.trim();});
+      var name,reached,time,errors,sat;
+      if(f.length>=5 && num(f[0])!=null && num(f[2])!=null){ name=f[1];reached=num(f[2]);time=num(f[3]);errors=num(f[4]);sat=num(f[5]); }
+      else { name=f[0];reached=num(f[1]);time=num(f[2]);errors=num(f[3]);sat=num(f[4]); }
+      if(reached==null) return;
+      rows.push({name:name,reached:reached,time:time,errors:errors,sat:sat});
+    });
+    return rows;
+  }
+  function analyze(){
+    $('err').textContent='';
+    var rows=parse($('csv').value);
+    if(rows.length<2){ $('err').textContent='至少需要 2 行有效数据(步骤名称 + 到达人数)。'; $('result').style.display='none'; return; }
+    var reached=rows.map(function(r){return r.reached;});
+    var first=reached[0], last=reached[reached.length-1];
+    var completion=first?last/first:0;
+    var drops=rows.map(function(r,i){ return i<rows.length-1 ? (r.reached-rows[i+1].reached)/r.reached : null; });
+    var recov=rows.map(function(r,i){ return drops[i]!=null ? Math.round(r.reached*drops[i]) : null; });
+    function amax(a){var bi=-1,bv=-Infinity;a.forEach(function(d,i){if(d!=null&&d>bv){bv=d;bi=i;}});return bi;}
+    function amin(a){var bi=-1,bv=Infinity;a.forEach(function(d,i){if(d!=null&&d<bv){bv=d;bi=i;}});return bi;}
+    var biDrop=amax(drops), biRec=amax(recov);
+    var si=amax(rows.map(function(r){return r.time;})), ei=amax(rows.map(function(r){return r.errors;}));
+    var smooth=amin(drops), fast=amin(rows.map(function(r){return r.time;}));
+    var satHi=amax(rows.map(function(r){return r.sat;})), satLo=amin(rows.map(function(r){return r.sat;}));
+    var mx=Math.max.apply(null,reached);
+    $('funnel').innerHTML=rows.map(function(r,i){
+      var w=Math.round(100*r.reached/mx), hot=(i===biRec);
+      return '<div class="frow"><div class="flab '+(hot?'hot':'')+'">'+(i+1)+'. '+esc(r.name)+'</div><div class="ftrack"><div class="fbar '+(hot?'hot':'')+'" style="width:'+w+'%"></div></div><div class="fval">'+r.reached+'</div></div>';
+    }).join('');
+    $('comp').textContent=pct(completion);
+    $('compsub').textContent=first+' 进入 · '+last+' 完成';
+    function nm(i){return '第 '+(i+1)+' 步「'+esc(rows[i].name)+'」';}
+    function sect(color,bg,label){return '<div style="padding:10px 16px;background:'+bg+';color:'+color+';font-weight:700;font-size:13px;border-bottom:1px solid #EEF0F5;">'+label+'</div>';}
+    function li(s){return '<div class="cl">'+s+'</div>';}
+    var H=[];
+    H.push(li('<b>分析流程:</b>'+esc($('flow').value.trim()||'(未命名流程)')+' ｜ <b>整体完成率 '+pct(completion)+'</b> '+(completion>=0.8?'(良好)':completion>=0.7?'(一般)':'(需警惕)')));
+    H.push(sect('#B11226','#FBEAEC','🔴 痛点'));
+    if(biDrop>=0) H.push(li('最大流失:'+nm(biDrop)+'流失 <b>'+pct(drops[biDrop])+'</b>'));
+    if(si>=0) H.push(li('最慢环节:'+nm(si)+'<b>'+rows[si].time+' 秒</b>'));
+    if(ei>=0) H.push(li('最常出错:'+nm(ei)+'报错 <b>'+rows[ei].errors+' 次</b>'));
+    if(satLo>=0 && satLo!==satHi) H.push(li('满意度最低:'+nm(satLo)+'<b>'+rows[satLo].sat+'/5</b>'));
+    H.push(sect('#176B40','#EAF6EF','🟢 亮点'));
+    if(smooth>=0) H.push(li('最顺一步:'+nm(smooth)+'流失最低 <b>'+pct(drops[smooth])+'</b>'));
+    if(fast>=0 && fast!==si) H.push(li('最快一步:'+nm(fast)+'<b>'+rows[fast].time+' 秒</b>'));
+    if(satHi>=0 && satHi!==satLo) H.push(li('满意度最高:'+nm(satHi)+'<b>'+rows[satHi].sat+'/5</b>'));
+    if(completion>=0.8) H.push(li('整体完成率良好(≥80%),保持。'));
+    H.push(sect('#8A5A00','#FBF1DE','🟡 机遇 / 建议'));
+    if(biRec>=0 && recov[biRec]>0){
+      var sug=(biRec===si||biRec===ei)?'(也是最慢/最易错步)→ 精简字段、加内联校验、给即时反馈':'→ 排查该步为何流失';
+      H.push(li('<b>最大回收机会:</b>'+nm(biRec)+'若优化,约可挽回 <b>'+recov[biRec]+' 人</b>(到达 '+rows[biRec].reached+' × 流失 '+pct(drops[biRec])+')—— ROI 最高,优先做 '+sug));
+    }
+    if(ei>=0 && rows[ei].errors>0 && ei!==biRec) H.push(li('<b>快赢:</b>'+nm(ei)+'报错最多('+rows[ei].errors+' 次),先把报错降下来即见效。'));
+    if(smooth>=0) H.push(li('<b>可复制模式:</b>'+nm(smooth)+'体验最顺,把它的交互/文案复制到其它步。'));
+    if(biRec>=0) H.push('<div class="take">结论:优先优化 '+nm(biRec)+'(可回收约 '+recov[biRec]+' 人),并把最顺步的做法推广到其它步。</div>');
+    $('concl').innerHTML=H.join('');
+    $('result').style.display='block';
+  }
+  $('sample').onclick=function(){ $('flow').value='NII · 创建 run(示例)'; $('csv').value=SAMPLE; analyze(); };
+  $('run').onclick=analyze;
+  $('file').onchange=function(e){ var f=e.target.files[0]; if(!f)return; var r=new FileReader(); r.onload=function(ev){ $('csv').value=ev.target.result; analyze(); }; r.readAsText(f); };
+  $('copy').onclick=function(){ var t=$('concl').innerText; if(navigator.clipboard){navigator.clipboard.writeText(t);} $('copy').textContent='已复制 ✓'; setTimeout(function(){$('copy').textContent='复制结论';},1500); };
+  $('print').onclick=function(){ window.print(); };
+})();
+</script>
+</body>
+</html>
