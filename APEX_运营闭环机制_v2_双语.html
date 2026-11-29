@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="zh-CN" data-lang="bi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>APEX 运营闭环机制 · Operating Loop</title>
+<style>
+:root{
+  --paper:#f4f2ee; --sheet:#fffdfa; --ink:#121a2b; --ink-2:#465063; --ink-3:#7c8494;
+  --rule:#e0dcd4; --rule-2:#ebe8e2; --signal:#c8102e; --signal-soft:#fbe9ec;
+  --accent:#2a55a0; --accent-soft:#e6edf8; --amber:#a35d00; --amber-soft:#fcf1df;
+  --green:#2f7a4f; --green-soft:#e5f2ea;
+  --band:#0e1524; --band-fg:#f4f2ee; --band-mut:#98a1b3; --tint:#ebe8e2;
+  --serif:"Iowan Old Style","Charter","Georgia","Songti SC","Noto Serif SC","STSong",serif;
+  --sans:"Inter",-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --paper:#0c111b; --sheet:#131a27; --ink:#ebeef4; --ink-2:#b4bccb; --ink-3:#848fa3;
+  --rule:#263043; --rule-2:#1b2333; --signal:#ff5a72; --signal-soft:#3b1a22;
+  --accent:#86aaf0; --accent-soft:#1b2842; --amber:#eaa94c; --amber-soft:#3a2b15;
+  --green:#6cc392; --green-soft:#16301f;
+  --band:#070b13; --band-fg:#eef1f6; --band-mut:#8f9ab0; --tint:#1b2333; color-scheme:dark}}
+:root[data-theme=dark]{
+  --paper:#0c111b; --sheet:#131a27; --ink:#ebeef4; --ink-2:#b4bccb; --ink-3:#848fa3;
+  --rule:#263043; --rule-2:#1b2333; --signal:#ff5a72; --signal-soft:#3b1a22;
+  --accent:#86aaf0; --accent-soft:#1b2842; --amber:#eaa94c; --amber-soft:#3a2b15;
+  --green:#6cc392; --green-soft:#16301f;
+  --band:#070b13; --band-fg:#eef1f6; --band-mut:#8f9ab0; --tint:#1b2333; color-scheme:dark}
+
+/* ---------- language switching ---------- */
+html[data-lang=zh] .en, html[data-lang=en] .zh{display:none !important}
+html[data-lang=bi] span.en, html[data-lang=bi] b.en{display:block}
+html[data-lang=bi] .x{display:none !important}
+html[data-lang=bi] .en{color:var(--ink-3);font-size:.9em;font-weight:400;line-height:1.55}
+html[data-lang=bi] p.en{margin-top:-6px}
+html[data-lang=bi] .hero .en{color:var(--band-mut)}
+html[data-lang=bi] h1 .en{font-size:.5em;margin-top:14px;font-family:var(--sans);font-weight:300;letter-spacing:0}
+html[data-lang=bi] h2 .en{font-size:.55em;margin-top:4px;font-family:var(--sans);letter-spacing:.02em}
+html[data-lang=bi] .chip .en, html[data-lang=bi] .guess .en, html[data-lang=bi] .tag .en{display:inline !important;color:inherit;font-size:inherit}
+html[data-lang=bi] .chip .en:before, html[data-lang=bi] .guess .en:before, html[data-lang=bi] .tag .en:before{content:" · "}
+html[data-lang=bi] th .en{font-size:.95em;color:var(--ink-3)}
+html[data-lang=bi] nav.toc .en{font-size:11px;margin-top:1px}
+html[data-lang=bi] figure svg.en{margin-top:20px;padding-top:20px;border-top:1px dashed var(--rule)}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.75 var(--sans);-webkit-font-smoothing:antialiased}
+::selection{background:var(--signal);color:#fff}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 28px;background:color-mix(in srgb,var(--paper) 86%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--rule)}
+.mark{width:26px;height:26px;border-radius:50%;background:var(--signal);flex:none;position:relative}
+.mark:after{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--paper)}
+.top .t{font-size:13px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.seg{display:flex;border:1px solid var(--rule);border-radius:999px;padding:2px;background:var(--sheet)}
+.seg button{border:0;background:none;color:var(--ink-3);font:600 12px var(--sans);padding:4px 12px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.ib{border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:999px;width:32px;height:32px;display:grid;place-items:center;cursor:pointer;font-size:14px;flex:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--band);color:var(--band-fg);position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--band-fg) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--band-fg) 6%,transparent) 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(180deg,#000 30%,transparent)}
+.hero:after{content:"";position:absolute;right:-170px;top:-170px;width:420px;height:420px;border-radius:50%;border:56px solid var(--signal);opacity:.85}
+.hero-in{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:72px 28px 0}
+.eyebrow{font:500 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--band-mut);display:flex;gap:14px;flex-wrap:wrap}
+.eyebrow i{font-style:normal;color:var(--signal)}
+.hero h1{font-family:var(--serif);font-weight:400;font-size:52px;line-height:1.12;margin:22px 0 28px;max-width:760px;letter-spacing:-.015em}
+.hero h1 em{font-style:normal;color:var(--signal)}
+.bluf{max-width:720px;font-size:17px;line-height:1.7;margin:0 0 6px;border-left:2px solid var(--signal);padding-left:18px}
+.bluf strong{font-weight:600;color:#fff}
+.hero p.sub{color:var(--band-mut);max-width:760px;margin:20px 0 0;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:56px;border-top:1px solid color-mix(in srgb,var(--band-fg) 16%,transparent)}
+.stat{padding:22px 20px 28px 0}
+.stat+.stat{padding-left:20px;border-left:1px solid color-mix(in srgb,var(--band-fg) 16%,transparent)}
+.stat .n{font:300 44px/1 var(--serif);color:#fff}
+.stat .n small{font-size:16px;color:var(--band-mut);margin-left:4px;font-family:var(--sans)}
+.stat .l{font-size:12.5px;color:var(--band-mut);margin-top:10px;line-height:1.5}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px 96px;display:grid;grid-template-columns:190px minmax(0,1fr);gap:56px}
+nav.toc{position:sticky;top:72px;align-self:start;padding-top:56px;font-size:12.5px}
+nav.toc .h{font:500 10.5px var(--mono);letter-spacing:.16em;color:var(--ink-3);margin-bottom:10px}
+nav.toc a{display:grid;grid-template-columns:24px 1fr;color:var(--ink-3);text-decoration:none;padding:6px 0;border-top:1px solid var(--rule-2);line-height:1.35}
+nav.toc a b{font:500 11px var(--mono);padding-top:1px}
+nav.toc a:hover,nav.toc a.on{color:var(--ink)}
+nav.toc a.on b{color:var(--signal)}
+main{min-width:0}
+section{padding:72px 0 16px}
+.sec-h{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start;margin-bottom:24px;padding-top:20px;border-top:2px solid var(--ink)}
+.sec-n{font:500 12px var(--mono);color:var(--signal);letter-spacing:.1em;padding-top:10px}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.2;margin:0;letter-spacing:-.01em}
+h3{font-size:12px;font-family:var(--mono);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:36px 0 12px;display:flex;align-items:center;gap:12px}
+h3:after{content:"";flex:1;height:1px;background:var(--rule)}
+h3 .en{display:inline !important;font-size:inherit !important}
+html[data-lang=bi] h3 .en:before{content:"/ ";margin-left:2px}
+p{margin:0 0 14px}
+.body{padding-left:76px}
+.lead{font-family:var(--serif);font-size:22px;line-height:1.5;color:var(--ink);margin-bottom:18px}
+html[data-lang=bi] p.lead.en{font-size:16px;font-family:var(--sans)}
+.muted{color:var(--ink-2)}
+.guess{display:inline-block;font:600 10.5px var(--mono);letter-spacing:.06em;color:var(--amber);background:var(--amber-soft);border-radius:3px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.note{background:var(--amber-soft);border-radius:8px;padding:16px 20px;margin:20px 0;font-size:14px}
+
+/* tables */
+.tw{overflow-x:auto;margin:16px 0 22px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:10px 14px 10px 0;border-bottom:1px solid var(--ink)}
+th .zh{text-transform:none}
+td{padding:14px 14px 14px 0;border-bottom:1px solid var(--rule);vertical-align:top;min-width:5em}
+td:first-child{font-weight:600;min-width:8em}
+.y{color:var(--amber);font-weight:600}.r{color:var(--signal);font-weight:600}
+td.arrow{color:var(--ink)}
+td.arrow:before{content:"→ ";color:var(--signal);font-weight:700}
+
+figure{margin:20px 0 28px;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:24px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font:500 11px var(--mono);letter-spacing:.08em;color:var(--ink-3);margin-top:14px;padding-top:12px;border-top:1px solid var(--rule-2)}
+ul,ol{margin:0 0 14px;padding-left:20px}
+li{margin:6px 0}
+li::marker{color:var(--signal)}
+
+/* decisions */
+.decide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.dc{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:18px}
+.dc .k{font:500 11px var(--mono);color:var(--ink-3);letter-spacing:.1em}
+.dc b{display:block;font-family:var(--serif);font-weight:400;font-size:22px;margin:6px 0 10px;line-height:1.25}
+html[data-lang=bi] .dc b .en{font-size:14px !important;font-family:var(--sans)}
+.dc p{font-size:13px;color:var(--ink-2);margin:0 0 8px}
+.dc p:last-child{margin:0;padding-top:8px;border-top:1px solid var(--rule-2)}
+
+/* threshold rows */
+.rl{display:grid;gap:10px;margin:16px 0 8px}
+.rlr{display:grid;grid-template-columns:150px 1fr 1fr 1.2fr;gap:0;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;overflow:hidden;font-size:13.5px}
+.rlr>div{padding:14px 16px}
+.rlr .m{font-weight:600;border-right:1px solid var(--rule)}
+.rlr .yl{background:var(--amber-soft);color:var(--amber);font-weight:600}
+.rlr .rd{background:var(--signal-soft);color:var(--signal);font-weight:600}
+.rlr .sc{color:var(--ink-2);font-size:12.5px}
+.rlr .lab{display:block;font:500 10px var(--mono);letter-spacing:.12em;opacity:.75;margin-bottom:4px}
+.rlr.head{background:none;border:0;font:500 10.5px var(--mono);letter-spacing:.12em;color:var(--ink-3);text-transform:uppercase}
+.rlr.head>div{padding:0 16px}
+.rlr.head .m{border:0}
+.rlr .lab{display:none}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 18px}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:20px}
+.card .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font:600 13px var(--mono);margin-bottom:14px}
+.card b{display:block;margin-bottom:6px;font-size:15px}
+.card p{font-size:13px;color:var(--ink-2);margin:0 0 6px}
+
+/* quadrant */
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 24px}
+.q{border-radius:12px;padding:18px 20px;border:1px solid var(--rule);background:var(--sheet);position:relative;min-height:190px}
+.q .tag{display:inline-block;font:600 11px var(--mono);letter-spacing:.08em;padding:2px 8px;border-radius:4px;margin-bottom:10px}
+.q h4{font-family:var(--serif);font-weight:400;font-size:20px;margin:0 0 4px;line-height:1.3}
+html[data-lang=bi] .q h4 .en{font-size:13px !important;font-family:var(--sans)}
+.q .ex{font:500 11.5px var(--mono);color:var(--ink-3);margin-bottom:10px}
+.q dl{margin:0;font-size:13px}
+.q dt{font:500 10px var(--mono);letter-spacing:.12em;color:var(--ink-3);margin-top:8px;text-transform:uppercase}
+.q dd{margin:2px 0 0;color:var(--ink-2)}
+.q.fix{background:var(--signal-soft);border-color:color-mix(in srgb,var(--signal) 40%,transparent)}
+.q.fix .tag{background:var(--signal);color:#fff}
+.q.inv .tag{background:var(--amber-soft);color:var(--amber)}
+.q.pro .tag{background:var(--accent-soft);color:var(--accent)}
+.q.keep .tag{background:var(--green-soft);color:var(--green)}
+.ax{font:500 10.5px var(--mono);letter-spacing:.12em;color:var(--ink-3);display:flex;align-items:center;justify-content:space-between;text-transform:uppercase}
+.ax.y{writing-mode:vertical-rl;transform:rotate(180deg);grid-row:1/3}
+.ax.x{grid-column:2/4}
+.ax span{white-space:nowrap}
+.ax:before,.ax:after{content:""}
+
+/* rhythm */
+.tl{display:grid;gap:0;margin:16px 0 20px;border-left:1px solid var(--rule);margin-left:8px}
+.ti{display:grid;grid-template-columns:150px 1fr;gap:20px;padding:0 0 22px 24px;position:relative}
+.ti:before{content:"";position:absolute;left:-6px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--paper);border:2px solid var(--ink-3)}
+.ti.hot:before{border-color:var(--signal);background:var(--signal)}
+.ti .when{font:500 12px var(--mono);color:var(--ink-3);padding-top:2px}
+.ti .when b{display:block;color:var(--ink);font:600 14px var(--sans);margin-bottom:2px}
+.ti .what{font-size:14px}
+.ti .what .who{font:500 11px var(--mono);color:var(--accent);letter-spacing:.04em;display:block;margin-bottom:4px}
+.ti .what .how{color:var(--ink-3);font-size:13px;display:block;margin-top:4px}
+
+/* levers */
+.stairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+.st{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:18px;font-size:13px}
+.st:nth-child(1){min-height:0}
+.st:nth-child(2){margin-top:0}
+.st .lv{display:flex;gap:3px;margin-bottom:14px}
+.st .lv i{height:6px;flex:1;border-radius:3px;background:var(--rule)}
+.st .lv i.on{background:var(--signal)}
+.st .w{font:500 11px var(--mono);color:var(--ink-3);letter-spacing:.06em}
+.st b{display:block;font-family:var(--serif);font-weight:400;font-size:20px;margin:4px 0 10px;line-height:1.3}
+html[data-lang=bi] .st b .en{font-size:13px !important;font-family:var(--sans)}
+.st ul{padding-left:16px;margin:0;color:var(--ink-2)}
+.st li{margin:6px 0}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:18px}
+.kpi .v{font:300 34px/1 var(--serif);color:var(--signal)}
+.kpi .v small{font-size:13px;color:var(--ink-3);font-family:var(--sans);margin-left:4px}
+.kpi b{display:block;margin:12px 0 4px;font-size:14px}
+.kpi p{font-size:12.5px;color:var(--ink-2);margin:0}
+
+/* rollout */
+.road{display:grid;gap:0;margin:20px 0}
+.rd-i{display:grid;grid-template-columns:120px 28px 1fr;gap:0 16px;min-height:96px}
+.rd-i .d{font:500 12px var(--mono);color:var(--ink-3);text-align:right;padding-top:16px}
+.rd-i .d b{display:block;font:400 22px/1.1 var(--serif);color:var(--ink);margin-bottom:4px}
+.rd-i .rail{position:relative}
+.rd-i .rail:before{content:"";position:absolute;left:13px;top:0;bottom:0;width:2px;background:var(--rule)}
+.rd-i .rail:after{content:"";position:absolute;left:7px;top:20px;width:14px;height:14px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.rd-i.now .rail:after{background:var(--signal);border-color:var(--signal);box-shadow:0 0 0 6px var(--signal-soft)}
+.rd-i:first-child .rail:before{top:24px}.rd-i:last-child .rail:before{bottom:calc(100% - 24px)}
+.rd-i .c{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;margin-bottom:12px;font-size:14px}
+.rd-i .c b{display:block;font-size:15px;margin-bottom:6px}
+
+.checks{list-style:none;padding:0;counter-reset:q}
+.checks li{counter-increment:q;padding:16px 18px 16px 56px;position:relative;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;margin:10px 0}
+.checks li:before{content:"Q" counter(q);position:absolute;left:18px;top:16px;font:600 12px var(--mono);color:var(--signal)}
+
+footer{border-top:1px solid var(--rule);color:var(--ink-3);font:500 11px var(--mono);letter-spacing:.06em;padding:28px;text-align:center}
+
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:0} nav.toc{display:none}
+  .body{padding-left:0} .sec-h{grid-template-columns:1fr;gap:4px}
+  .cards,.decide{grid-template-columns:1fr} .stairs{grid-template-columns:1fr 1fr}
+  .hero h1{font-size:34px} .stats{grid-template-columns:1fr 1fr} .stat:nth-child(3){padding-left:0;border-left:0}
+  .stat:nth-child(n+3){border-top:1px solid color-mix(in srgb,var(--band-fg) 16%,transparent)}
+  .rlr{grid-template-columns:1fr 1fr} .rlr .m{grid-column:1/3;border-right:0;border-bottom:1px solid var(--rule)} .rlr .sc{grid-column:1/3}
+  .rlr.head{display:none} .rlr .lab{display:block}
+  .hero:after{width:260px;height:260px;border-width:36px;right:-90px;top:-90px}
+}
+@media (max-width:560px){
+  .top{padding:8px 16px} .hero-in{padding:48px 16px 0} .wrap{padding:0 16px 64px}
+  .top .t{display:none} .stairs{grid-template-columns:1fr}
+  .quad{grid-template-columns:1fr;grid-template-rows:auto} .ax{display:none} .q{min-height:0}
+  .ti{grid-template-columns:1fr;gap:4px} .rd-i{grid-template-columns:0 24px 1fr;gap:0 10px} .rd-i .d{display:none}
+  .rd-i .c .dd{display:block !important}
+  h2{font-size:26px} .lead{font-size:19px} .stat .n{font-size:34px}
+}
+.rd-i .c .dd{display:none;font:500 11px var(--mono);color:var(--signal);margin-bottom:4px}
+@media print{.top,nav.toc{display:none}.wrap{display:block}body{background:#fff}.hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}section{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="mark" aria-hidden="true"></div>
+  <span class="t"><span class="zh">APEX 运营闭环机制 · UX team × use case lead</span><span class="en x" style="display:inline">APEX Operating Loop · UX team × use case lead</span></span>
+  <div class="seg" role="group" aria-label="Language">
+    <button type="button" data-set="zh">中文</button>
+    <button type="button" data-set="bi">中 / EN</button>
+    <button type="button" data-set="en">EN</button>
+  </div>
+  <button class="ib" id="theme" type="button" aria-label="Toggle theme">◐</button>
+  <button class="ib" type="button" onclick="window.print()" aria-label="Print">⎙</button>
+</div>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="eyebrow"><span><i>●</i> APEX Experience</span><span>Operating model</span><span>v2 · 2026-11-29</span><span class="zh">草案</span><span class="en">Draft</span></div>
+    <h1><span class="zh">让数据推着 lead 做决定，<em>而不是等 lead 来看数据。</em></span><span class="en">Let the data push leads to decide, <em>not wait for leads to look at it.</em></span></h1>
+    <p class="bluf zh"><strong>先做一个只有 UX team 和 use case lead 两个角色的内部闭环。</strong>平台按红线自动告警，lead 必须对每条告警做一个决定，UX 负责解读和跟进，每月由 lead 自己讲结果。不再靠人工盯数据，也不靠催 lead 登录；PO 和开发等内部闭环跑顺后再接入。</p>
+    <p class="bluf en"><strong>Start with an internal loop of just two roles: the UX team and the use case leads.</strong> The platform raises alerts automatically when a red line is crossed, the lead must make a decision on every alert, UX interprets and follows up, and each month the lead presents the results. No more watching data by hand or chasing leads to log in. PO and engineering join once the internal loop runs smoothly.</p>
+    <p class="sub"><span class="zh">依据：Silent Signals 全部文件（演示稿、指标追踪工具、月度数据底表、埋点规范 v0.2），以及「APEX · Since July」汇报（四象限视图、三个数据驱动的改版、Q4 KPI）。标 <span class="guess" style="margin:0">猜测</span> 的地方是对组织情况的假设，待确认。</span><span class="en">Sources: all Silent Signals files (pitch, metrics tracking tool, monthly data sheet, tracking spec v0.2) and the "APEX · Since July" readout (quadrant view, three data-driven enhancements, Q4 KPI). Items marked <span class="guess" style="margin:0">Assumption</span> are guesses about the organisation and need confirming.</span></p>
+    <div class="stats">
+      <div class="stat"><div class="n">2<small><span class="zh">个角色</span><span class="en x" style="display:inline">roles</span></small></div><div class="l"><span class="zh">UX team 与 use case lead，PO 稍后接入</span><span class="en">UX team and use case leads; PO joins later</span></div></div>
+      <div class="stat"><div class="n">5<small><span class="zh">条红线</span><span class="en x" style="display:inline">red lines</span></small></div><div class="l"><span class="zh">报错、突增、访问量、回访、成功率</span><span class="en">Errors, spikes, visits, returning users, success</span></div></div>
+      <div class="stat"><div class="n">5<small><span class="zh">个工作日</span><span class="en x" style="display:inline">workdays</span></small></div><div class="l"><span class="zh">lead 在 Jira 单里做决定的时限</span><span class="en">For the lead to decide on the Jira ticket</span></div></div>
+      <div class="stat"><div class="n">3<small><span class="zh">层 portal</span><span class="en x" style="display:inline">layers</span></small></div><div class="l"><span class="zh">MVP2：实时、月报、月度信</span><span class="en">MVP2: live data, monthly report, letter</span></div></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <div class="h">CONTENTS</div>
+  <a href="#why"><b>01</b><span><span class="zh">为什么推不动</span><span class="en">Why it stalls</span></span></a>
+  <a href="#loop"><b>02</b><span><span class="zh">闭环五步</span><span class="en">The five-step loop</span></span></a>
+  <a href="#redline"><b>03</b><span><span class="zh">红线告警</span><span class="en">Red-line alerts</span></span></a>
+  <a href="#quadrant"><b>04</b><span><span class="zh">四象限分档</span><span class="en">Quadrant tiers</span></span></a>
+  <a href="#rhythm"><b>05</b><span><span class="zh">节奏</span><span class="en">Cadence</span></span></a>
+  <a href="#levers"><b>06</b><span><span class="zh">抓手</span><span class="en">Levers</span></span></a>
+  <a href="#measure"><b>07</b><span><span class="zh">衡量机制</span><span class="en">Measuring the loop</span></span></a>
+  <a href="#rollout"><b>08</b><span><span class="zh">落地路线</span><span class="en">Rollout</span></span></a>
+  <a href="#portal"><b>09</b><span><span class="zh">MVP2 Portal</span><span class="en">MVP2 Portal</span></span></a>
+  <a href="#open"><b>10</b><span><span class="zh">待确认</span><span class="en">Open questions</span></span></a>
+</nav>
+<main>
+
+<!-- 01 -->
+<section id="why">
+  <div class="sec-h"><span class="sec-n">01</span><h2><span class="zh">为什么现在推不动</span><span class="en">Why adoption stalls today</span></h2></div>
+  <div class="body">
+  <p class="lead zh">核心问题不是 lead 不关心用户，而是这套机制里没有任何一步是他的事。</p>
+  <p class="lead en">The problem is not that leads don't care about users. It's that no step in the current setup belongs to them.</p>
+  <div class="tw"><table>
+    <thead><tr><th><span class="zh">现在的状态</span><span class="en">Today</span></th><th><span class="zh">结果</span><span class="en">Result</span></th><th><span class="zh">要改成</span><span class="en">Change to</span></th></tr></thead>
+    <tbody>
+      <tr><td><span class="zh">平台是 UX 建的、UX 在看，"本月要点"也是 UX 写</span><span class="en">UX built the platform, UX reads it, and UX writes the monthly highlights</span></td><td><span class="zh">lead 觉得这是 UX 的汇报材料</span><span class="en">Leads see it as UX's reporting material</span></td><td class="arrow"><span class="zh">每个 use case 的指标卡写上 lead 的名字，要点由 lead 自己写</span><span class="en">Put the lead's name on each use case card; the lead writes the highlights</span></td></tr>
+      <tr><td><span class="zh">靠 lead 主动打开工具（pull）</span><span class="en">Relies on leads opening the tool (pull)</span></td><td><span class="zh">没有触发点，忙起来就忘</span><span class="en">No trigger, so it's forgotten when busy</span></td><td class="arrow"><span class="zh">平台把告警推给 lead（push），每条都要回应</span><span class="en">The platform pushes alerts to the lead, and each one needs a response</span></td></tr>
+      <tr><td><span class="zh">数据只告诉他"是什么"</span><span class="en">Data only says "what"</span></td><td><span class="zh">看完也不知道该做什么</span><span class="en">After reading, it's unclear what to do</span></td><td class="arrow"><span class="zh">每条告警附三个选项：修、主动联系用户、先观察</span><span class="en">Every alert comes with three options: fix, reach out to users, or watch</span></td></tr>
+      <tr><td><span class="zh">没有人问他要结果</span><span class="en">Nobody asks for results</span></td><td><span class="zh">看不看都一样</span><span class="en">Looking or not makes no difference</span></td><td class="arrow"><span class="zh">UX team lead 每月按 use case 主持回顾，并公开各 lead 的回应率</span><span class="en">The UX team lead hosts a monthly review by use case and shows each lead's response rate</span></td></tr>
+      <tr><td><span class="zh">体验数据和日常工作是两套东西</span><span class="en">Experience data and daily work are separate worlds</span></td><td><span class="zh">数据是数据，行为是行为</span><span class="en">Data stays data; behaviour doesn't change</span></td><td class="arrow"><span class="zh">每条告警变成一张 assign 给 lead 的 Jira 单，进入他已经在用的工作流</span><span class="en">Each alert becomes a Jira ticket assigned to the lead, inside the workflow they already use</span></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><span class="guess"><span class="zh">猜测</span><span class="en">Assumption</span></span><span class="zh">use case lead 不归 UX 管，UX 没有直接要求他们的权力。所以抓手要借流程（Jira、月度回顾）和管理层的力，而不是靠 UX 去催。</span><span class="en">Use case leads don't report to UX, so UX can't simply require things of them. The levers have to come from process (Jira, the monthly review) and from management, not from UX chasing people.</span></div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section id="loop">
+  <div class="sec-h"><span class="sec-n">02</span><h2><span class="zh">闭环：五步，每步有主人</span><span class="en">The loop: five steps, each with an owner</span></h2></div>
+  <div class="body">
+  <p class="zh">平台已接通 API，能实时按 use case 算指标，所以第一步改由红线自动触发。整个闭环只有两个角色：UX team 负责看懂和跟进，use case lead 负责做决定。以前断开的地方就是中间这一步：没有人必须对问题表态。</p>
+  <p class="en">The platform's API is live and computes metrics per use case in real time, so step one is now triggered automatically by red lines. The loop has only two roles: the UX team makes sense of the data and follows up, and the use case lead decides. The loop used to break at the middle step, because nobody had to take a position on a problem.</p>
+  <figure>
+    <svg class="zh" viewBox="0 0 760 224" role="img" aria-label="闭环的关键一步是 lead 必须做决定" font-size="13" font-family="inherit">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink-3)"/></marker></defs>
+      <text x="28" y="34" font-size="15" font-weight="600" style="fill:var(--ink)">闭环的关键一步是 lead 必须做决定</text>
+      <g fill="none" style="stroke:var(--ink-3)" stroke-width="1.25">
+        <path d="M156 108H172" marker-end="url(#a1)"/><path d="M300 108H316" marker-end="url(#a1)"/><path d="M444 108H460" marker-end="url(#a1)"/><path d="M588 108H604" marker-end="url(#a1)"/>
+        <path d="M668 156V196H92V156" marker-end="url(#a1)"/>
+      </g>
+      <g><rect x="28" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="92" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">1 信号</text>
+        <text x="92" y="104" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">红线自动告警</text>
+        <text x="92" y="124" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">报错率 · 访问量</text>
+        <text x="92" y="140" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">回访用户</text></g>
+      <g><rect x="172" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="236" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">2 分诊</text>
+        <text x="236" y="104" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">UX team</text>
+        <text x="236" y="124" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">排优先级</text>
+        <text x="236" y="140" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">写一句解读</text></g>
+      <g><rect x="316" y="60" width="128" height="96" rx="10" style="fill:var(--signal-soft);stroke:var(--signal)" stroke-width="2"/>
+        <text x="380" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">3 决定</text>
+        <text x="380" y="104" text-anchor="middle" font-size="11.5" font-weight="600" style="fill:var(--signal)">use case lead</text>
+        <text x="380" y="124" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">修 / 联系 / 观察</text>
+        <text x="380" y="140" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">5 个工作日内</text></g>
+      <g><rect x="460" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="524" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">4 修复</text>
+        <text x="524" y="104" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">UX 出方案</text>
+        <text x="524" y="124" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">lead 确认</text>
+        <text x="524" y="140" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">带到需求渠道</text></g>
+      <g><rect x="604" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="668" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">5 验证</text>
+        <text x="668" y="104" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">lead 月度回顾讲</text>
+        <text x="668" y="124" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">上线 4 周后</text>
+        <text x="668" y="140" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">成功率前后对比</text></g>
+      <text x="380" y="188" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">结果回到下一轮：调整识别规则和目标</text>
+    </svg>
+    <svg class="en" viewBox="0 0 760 224" role="img" aria-label="The key step: the lead must decide" font-size="13" font-family="inherit">
+      <defs><marker id="a1e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink-3)"/></marker></defs>
+      <text x="28" y="34" font-size="15" font-weight="600" style="fill:var(--ink)">The key step: the lead must decide</text>
+      <g fill="none" style="stroke:var(--ink-3)" stroke-width="1.25">
+        <path d="M156 108H172" marker-end="url(#a1e)"/><path d="M300 108H316" marker-end="url(#a1e)"/><path d="M444 108H460" marker-end="url(#a1e)"/><path d="M588 108H604" marker-end="url(#a1e)"/>
+        <path d="M668 156V196H92V156" marker-end="url(#a1e)"/>
+      </g>
+      <g><rect x="28" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="92" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">1 Signal</text>
+        <text x="92" y="104" text-anchor="middle" font-size="11" style="fill:var(--ink-3)">Auto red-line alert</text>
+        <text x="92" y="124" text-anchor="middle" font-size="11" style="fill:var(--ink)">Errors · Visits</text>
+        <text x="92" y="140" text-anchor="middle" font-size="11" style="fill:var(--ink)">Returning users</text></g>
+      <g><rect x="172" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="236" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">2 Triage</text>
+        <text x="236" y="104" text-anchor="middle" font-size="11" style="fill:var(--ink-3)">UX team</text>
+        <text x="236" y="124" text-anchor="middle" font-size="11" style="fill:var(--ink)">Set priority</text>
+        <text x="236" y="140" text-anchor="middle" font-size="11" style="fill:var(--ink)">One-line readout</text></g>
+      <g><rect x="316" y="60" width="128" height="96" rx="10" style="fill:var(--signal-soft);stroke:var(--signal)" stroke-width="2"/>
+        <text x="380" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">3 Decide</text>
+        <text x="380" y="104" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--signal)">use case lead</text>
+        <text x="380" y="124" text-anchor="middle" font-size="11" style="fill:var(--ink)">Fix / Contact / Watch</text>
+        <text x="380" y="140" text-anchor="middle" font-size="11" style="fill:var(--ink)">Within 5 workdays</text></g>
+      <g><rect x="460" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="524" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">4 Fix</text>
+        <text x="524" y="104" text-anchor="middle" font-size="11" style="fill:var(--ink-3)">UX drafts a fix</text>
+        <text x="524" y="124" text-anchor="middle" font-size="11" style="fill:var(--ink)">Lead confirms</text>
+        <text x="524" y="140" text-anchor="middle" font-size="11" style="fill:var(--ink)">Into lead's backlog</text></g>
+      <g><rect x="604" y="60" width="128" height="96" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="668" y="84" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ink)">5 Verify</text>
+        <text x="668" y="104" text-anchor="middle" font-size="11" style="fill:var(--ink-3)">Lead presents</text>
+        <text x="668" y="124" text-anchor="middle" font-size="11" style="fill:var(--ink)">4 weeks after launch</text>
+        <text x="668" y="140" text-anchor="middle" font-size="11" style="fill:var(--ink)">Success before/after</text></g>
+      <text x="380" y="188" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">Results feed the next round: tune the rules and targets</text>
+    </svg>
+    <figcaption><span class="zh">信号闭环 · 5 步，第 3 步归 lead</span><span class="en">Signal loop · 5 steps, step 3 belongs to the lead</span></figcaption>
+  </figure>
+  <p class="zh">lead 的三个决定沿用 Silent Signals 演示稿里的分诊选项，在 Jira 单里选。单子过了截止日还没有结果，平台在评论区再 @ 一次 lead 并通知 UX team lead，月度回顾里列为未回应。</p>
+  <p class="en">The lead's three decisions reuse the triage options from the Silent Signals pitch and are picked inside the Jira ticket. If a ticket passes its due date with no outcome, the platform @mentions the lead again in the comments, notifies the UX team lead, and lists it as unanswered in the monthly review.</p>
+  <div class="decide">
+    <div class="dc"><div class="k">A</div><b><span class="zh">修</span><span class="en">Fix</span></b><p><span class="zh">同一步骤反复越线、影响任务多</span><span class="en">The same step keeps crossing the line and affects many tasks</span></p><p><span class="zh">UX 出改进方案，lead 确认后带到自己的需求渠道</span><span class="en">UX drafts the fix; the lead confirms and takes it to their own backlog</span></p></div>
+    <div class="dc"><div class="k">B</div><b><span class="zh">主动联系用户</span><span class="en">Reach out to users</span></b><p><span class="zh">个别用户被卡住、有临时办法</span><span class="en">A few users are stuck and a workaround exists</span></p><p><span class="zh">lead 或 UX 先联系用户，不等报障</span><span class="en">The lead or UX contacts them first, without waiting for a ticket</span></p></div>
+    <div class="dc"><div class="k">C</div><b><span class="zh">先观察</span><span class="en">Watch</span></b><p><span class="zh">样本小或刚发版</span><span class="en">Small sample, or a release just went out</span></p><p><span class="zh">两周后平台自动复查，仍越线就重新打开</span><span class="en">The platform re-checks in two weeks and reopens if still over the line</span></p></div>
+  </div>
+  </div>
+</section>
+
+<!-- 03 -->
+<section id="redline">
+  <div class="sec-h"><span class="sec-n">03</span><h2><span class="zh">红线：平台自动告警，不靠人工盯</span><span class="en">Red lines: the platform alerts, nobody watches by hand</span></h2></div>
+  <div class="body">
+  <p class="zh">平台按规则自动判断，越线就同时通知 UX team 和该 use case 的 lead。人只在告警来了之后介入。</p>
+  <p class="en">The platform checks the rules automatically. When a line is crossed it notifies both the UX team and that use case's lead. People only step in once an alert arrives.</p>
+  <div class="rl">
+    <div class="rlr head"><div class="m"><span class="zh">指标</span><span class="en">Metric</span></div><div><span class="zh">黄线 · 平台评论</span><span class="en">Yellow · comment</span></div><div><span class="zh">红线 · 建 Jira 单</span><span class="en">Red · Jira ticket</span></div><div><span class="zh">口径 · 最小样本</span><span class="en">Basis · min sample</span></div></div>
+    <div class="rlr"><div class="m"><span class="zh">报错率</span><span class="en">Error rate</span></div><div class="yl"><span class="lab">YELLOW</span><span class="zh">任务错误率 &gt; 10%</span><span class="en">Task error rate &gt; 10%</span></div><div class="rd"><span class="lab">RED</span>&gt; 20%</div><div class="sc"><span class="zh">近 4 周滚动，按任务计 · ≥ 30 个任务</span><span class="en">Rolling 4 weeks, per task · ≥ 30 tasks</span></div></div>
+    <div class="rlr"><div class="m"><span class="zh">系统报错突增</span><span class="en">System error spike</span></div><div class="yl" style="color:var(--ink-3);background:none"><span class="lab">YELLOW</span>—</div><div class="rd"><span class="lab">RED</span><span class="zh">单日报错 &gt; 过去 4 周日均 × 3</span><span class="en">Daily errors &gt; 3× the 4-week daily average</span></div><div class="sc"><span class="zh">按天，405 / 5xx / 超时 · ≥ 10 次</span><span class="en">Daily, 405 / 5xx / timeouts · ≥ 10 events</span></div></div>
+    <div class="rlr"><div class="m"><span class="zh">访问量</span><span class="en">Visits</span></div><div class="yl"><span class="lab">YELLOW</span><span class="zh">活跃用户环比降 ≥ 20%</span><span class="en">Active users down ≥ 20% MoM</span></div><div class="rd"><span class="lab">RED</span><span class="zh">环比降 ≥ 30%</span><span class="en">Down ≥ 30% MoM</span></div><div class="sc"><span class="zh">自然月，去重用户 · 上月 ≥ 20 人</span><span class="en">Calendar month, unique users · ≥ 20 last month</span></div></div>
+    <div class="rlr"><div class="m"><span class="zh">回访用户</span><span class="en">Returning users</span></div><div class="yl"><span class="lab">YELLOW</span><span class="zh">留存率环比降 ≥ 5 个百分点</span><span class="en">Retention down ≥ 5 pts MoM</span></div><div class="rd"><span class="lab">RED</span><span class="zh">降 ≥ 10 个百分点</span><span class="en">Down ≥ 10 pts</span></div><div class="sc"><span class="zh">本月留存 ÷ 上月活跃 · 上月 ≥ 20 人</span><span class="en">Retained this month ÷ active last month · ≥ 20</span></div></div>
+    <div class="rlr"><div class="m"><span class="zh">任务成功率</span><span class="en">Task success</span></div><div class="yl"><span class="lab">YELLOW</span>&lt; 85%</div><div class="rd"><span class="lab">RED</span>&lt; 70%</div><div class="sc"><span class="zh">近 4 周滚动 · ≥ 30 个任务</span><span class="en">Rolling 4 weeks · ≥ 30 tasks</span></div></div>
+  </div>
+
+  <h3><span class="zh">阈值怎么定</span><span class="en">Setting thresholds</span></h3>
+  <p class="muted zh">目前还没有规范，表里的数字只是起步值。建议按下面的办法定，而不是一次拍死：</p>
+  <p class="muted en">There's no standard yet, so the numbers above are starting points. We suggest settling them this way rather than fixing them once:</p>
+  <ol>
+    <li><span class="zh"><b>先观察 4 周</b>：11/23 至 12/20，正好是基线 v1 的窗口。只记录越线，不建单。</span><span class="en"><b>Observe for 4 weeks</b> (23 Nov to 20 Dec, the baseline v1 window). Log crossings only; no tickets.</span></li>
+    <li><span class="zh"><b>报错率和成功率用绝对线</b>：沿用埋点规范 v0.2 的红黄绿，所有 use case 一样。</span><span class="en"><b>Absolute lines for error and success rates</b>, reusing the RAG bands in tracking spec v0.2, the same for every use case.</span></li>
+    <li><span class="zh"><b>访问量和回访用户用相对线</b>：和这个 use case 自己过去 4 周的平均比，超出正常波动（约 2 倍标准差）才算越线。小 use case 本来就波动大，用统一百分比会天天误报。</span><span class="en"><b>Relative lines for visits and returning users</b>: compare with the use case's own 4-week average and only flag moves beyond normal variation (about 2 standard deviations). Small use cases swing a lot, so one fixed percentage would raise false alarms daily.</span></li>
+    <li><span class="zh"><b>1 月月度回顾上和各 lead 一起定数字</b>，写进各自的体验约定。</span><span class="en"><b>Agree the numbers with each lead at the January review</b> and write them into their experience agreement.</span></li>
+  </ol>
+  <p class="muted zh">突增规则针对的是 5 月 30 日单日 49 次图表更新失败那类情况。</p>
+  <p class="muted en">The spike rule targets cases like 30 May, when chart updates failed 49 times in a single day.</p>
+
+  <h3><span class="zh">告警怎么发</span><span class="en">How alerts are delivered</span></h3>
+  <div class="cards">
+    <div class="card"><div class="ic" style="background:var(--amber-soft);color:var(--amber)">@</div><b><span class="zh">平台内评论</span><span class="en">In-platform comments</span></b><p class="zh">每个 use case 视图下有评论区。越线时平台在对应指标上自动留言并 @ lead，写清哪条线、越线多少、影响多少用户和任务。黄线只留评论，不建单。</p><p class="en">Each use case view has a comment thread. On a crossing, the platform posts on that metric and @mentions the lead: which line, by how much, how many users and tasks. Yellow lines get a comment only.</p></div>
+    <div class="card"><div class="ic" style="background:var(--signal-soft);color:var(--signal)">J</div><b><span class="zh">Jira 单</span><span class="en">Jira ticket</span></b><p class="zh">红线越线时建一张 Jira ticket，assign 给该 use case 的 lead，UX team 作为 watcher，截止日为 5 个工作日后，单里带平台视图链接。</p><p class="en">A red-line crossing creates a Jira ticket assigned to the lead, with the UX team as watchers, due in 5 workdays, linking back to the platform view.</p></div>
+    <div class="card"><div class="ic" style="background:var(--accent-soft);color:var(--accent)">✓</div><b><span class="zh">决定就是 Jira 的结果</span><span class="en">The decision is the ticket outcome</span></b><p class="zh">lead 在单里选修、联系用户或先观察。选"修"时 UX 在同一张单下补方案；选"先观察"时两周后自动复查，没回落就重新打开。</p><p class="en">The lead picks fix, reach out or watch on the ticket. On "fix", UX adds the proposal to the same ticket; on "watch", it re-checks in two weeks and reopens if not recovered.</p></div>
+  </div>
+  <ul>
+    <li><span class="zh"><b>分两步上线</b>：第一阶段平台只标出越线，由 UX 点一下确认后再建单，顺便校准阈值、拦掉误报。告警准确率连续 4 周 ≥ 60% 后，改成全自动建单。</span><span class="en"><b>Two-step rollout.</b> First, the platform only flags crossings and UX confirms with one click before a ticket is created, which also calibrates thresholds and filters false alarms. After 4 straight weeks of ≥ 60% alert accuracy, tickets are created fully automatically.</span></li>
+    <li><span class="guess"><span class="zh">猜测</span><span class="en">Assumption</span></span><span class="zh">需要平台能调用 Jira API 建单和读状态。评论区可以先做成平台内功能，不依赖邮件或 Teams。</span><span class="en">The platform needs Jira API access to create tickets and read their status. Comments can start as an in-platform feature with no dependency on email or Teams.</span></li>
+  </ul>
+
+  <h3><span class="zh">去噪规则</span><span class="en">Noise rules</span></h3>
+  <ul>
+    <li><span class="zh">样本不够不告警，只在评论区显示数字。</span><span class="en">Below the minimum sample, no alert; the number just shows in the comments.</span></li>
+    <li><span class="zh">同一条线已有未关闭的 Jira 单时不建新单，只在原单里追加一条评论。</span><span class="en">If an open ticket already exists for the same line, add a comment to it instead of a new ticket.</span></li>
+    <li><span class="zh">黄线连续两周不回落，自动升为红线并建单。</span><span class="en">A yellow line that doesn't recover in two weeks escalates to red and creates a ticket.</span></li>
+    <li><span class="zh">发版当天的突增先只给 UX team，确认不是统计口径问题后再建单给 lead。</span><span class="en">Spikes on release day go to the UX team first; a ticket goes to the lead only once it's confirmed not to be a measurement issue.</span></li>
+  </ul>
+  </div>
+</section>
+
+<!-- 04 -->
+<section id="quadrant">
+  <div class="sec-h"><span class="sec-n">04</span><h2><span class="zh">四象限决定每个 lead 要做多少</span><span class="en">The quadrant decides how much each lead does</span></h2></div>
+  <div class="body">
+  <p class="zh">对所有 lead 提一样的要求不公平，也推不动。用「Since July」汇报里的四象限视图（使用量 × 摩擦）给每个 use case 分档，档位每月随数据调整。这样要求来自数据，不来自 UX。</p>
+  <p class="en">Asking the same of every lead is neither fair nor workable. Use the usage × friction quadrant from the "Since July" readout to tier each use case, re-tiered monthly from the data. The ask then comes from the data, not from UX.</p>
+  <div class="quad">
+    <div class="q keep"><span class="tag"><span class="zh">保持</span><span class="en">Maintain</span></span><h4><span class="zh">用得多、摩擦低</span><span class="en">High usage, low friction</span></h4><div class="ex"><span class="zh">待数据</span><span class="en">Awaiting data</span></div><dl><dt>Lead</dt><dd><span class="zh">只看月报，季度回顾一次；指标下滑就自动升档</span><span class="en">Reads the monthly report and reviews quarterly; auto-escalates if metrics slip</span></dd><dt>UX</dt><dd><span class="zh">自动异常提醒</span><span class="en">Automatic anomaly alerts</span></dd></dl></div>
+    <div class="q fix"><span class="tag"><span class="zh">先修</span><span class="en">Fix first</span></span><h4><span class="zh">用得多、摩擦高</span><span class="en">High usage, high friction</span></h4><div class="ex">Data Explorer · NII Calculation</div><dl><dt>Lead</dt><dd><span class="zh">每周回应告警，每月回顾必讲，成功率目标进年度目标</span><span class="en">Responds weekly, always presents monthly, success target goes into annual goals</span></dd><dt>UX</dt><dd><span class="zh">每周分诊，优先排设计资源</span><span class="en">Weekly triage and first call on design capacity</span></dd></dl></div>
+    <div class="q pro"><span class="tag"><span class="zh">推广</span><span class="en">Promote</span></span><h4><span class="zh">用得少、摩擦低</span><span class="en">Low usage, low friction</span></h4><div class="ex"><span class="zh">待数据</span><span class="en">Awaiting data</span></div><dl><dt>Lead</dt><dd><span class="zh">负责让更多人知道和拿到权限，每月看留存和权限申请提交率</span><span class="en">Drives awareness and access; tracks retention and access-request completion monthly</span></dd><dt>UX</dt><dd><span class="zh">Help &amp; Support 和 About APEX 里的入口</span><span class="en">Entry points in Help &amp; Support and About APEX</span></dd></dl></div>
+    <div class="q inv"><span class="tag"><span class="zh">调查</span><span class="en">Investigate</span></span><h4><span class="zh">用得少、摩擦高</span><span class="en">Low usage, high friction</span></h4><div class="ex"><span class="zh">待数据</span><span class="en">Awaiting data</span></div><dl><dt>Lead</dt><dd><span class="zh">和 UX 一起深挖一次，弄清楚是用不了还是不想用</span><span class="en">One deep dive with UX: can't use it, or don't want to?</span></dd><dt>UX</dt><dd><span class="zh">访谈 + NPS 问卷、行为回放</span><span class="en">Interviews, NPS survey, session replay</span></dd></dl></div>
+  </div>
+  <p class="zh">这也给 lead 一个正向动机：把自己的 use case 从"先修"做到"保持"，就是看得见的成绩。</p>
+  <p class="en">It also gives leads a positive motive: moving their use case from "Fix first" to "Maintain" is a visible win.</p>
+  </div>
+</section>
+
+<!-- 05 -->
+<section id="rhythm">
+  <div class="sec-h"><span class="sec-n">05</span><h2><span class="zh">节奏：尽量不加新会</span><span class="en">Cadence: as few new meetings as possible</span></h2></div>
+  <div class="body">
+  <div class="tl">
+    <div class="ti hot"><div class="when"><b><span class="zh">红线告警</span><span class="en">Red-line alert</span></b><span class="zh">实时</span><span class="en">Real time</span></div><div class="what"><span class="who">UX team + lead</span><span class="zh">在 Jira 单里 5 个工作日内选一个决定</span><span class="en">Pick one decision on the Jira ticket within 5 workdays</span><span class="how"><span class="zh">平台建单并在评论区 @ lead</span><span class="en">Platform creates the ticket and @mentions the lead</span></span></div></div>
+    <div class="ti"><div class="when"><b><span class="zh">黄线提醒</span><span class="en">Yellow-line notice</span></b><span class="zh">实时</span><span class="en">Real time</span></div><div class="what"><span class="who">UX team + lead</span><span class="zh">看一眼，不用回复</span><span class="en">A glance; no reply needed</span><span class="how"><span class="zh">平台评论区留言，不建单</span><span class="en">Platform comment only, no ticket</span></span></div></div>
+    <div class="ti"><div class="when"><b><span class="zh">UX 内部分诊</span><span class="en">UX triage</span></b><span class="zh">每周 30 分钟</span><span class="en">Weekly · 30 min</span></div><div class="what"><span class="who">UX team</span><span class="zh">lead 不用参加</span><span class="en">Leads don't attend</span><span class="how"><span class="zh">过一遍新单和超期单，补解读和方案</span><span class="en">Review new and overdue tickets; add readouts and proposals</span></span></div></div>
+    <div class="ti hot"><div class="when"><b><span class="zh">use case 月度回顾</span><span class="en">Monthly use case review</span></b><span class="zh">每月第一周</span><span class="en">First week of the month</span></div><div class="what"><span class="who"><span class="zh">UX team lead 主持，各 lead 参加</span><span class="en">Hosted by the UX team lead; all leads attend</span></span><span class="zh">每人 3 分钟三句话：最大的改善、最大的问题、需要的决定</span><span class="en">3 minutes, 3 sentences each: biggest improvement, biggest problem, decision needed</span><span class="how"><span class="zh">月度成绩单 + Jira 超期单列表；本月要点由 lead 填</span><span class="en">Monthly scorecard plus overdue ticket list; leads fill in the highlights</span></span></div></div>
+    <div class="ti"><div class="when"><b><span class="zh">季度汇报</span><span class="en">Quarterly readout</span></b><span class="zh">每季度</span><span class="en">Quarterly</span></div><div class="what"><span class="who"><span class="zh">管理层</span><span class="en">Management</span></span><span class="zh">自己 use case 的前后对比</span><span class="en">Before/after for their own use case</span><span class="how"><span class="zh">类似 12/11 首次业务汇报</span><span class="en">Like the first business readout on 11 Dec</span></span></div></div>
+  </div>
+  <p class="zh">关键动作是把"本月要点"的笔交给 lead。UX 可以提前起草，但署名和讲的人是 lead，这样数据才变成他的数据。</p>
+  <p class="en">The key move is handing the pen for the monthly highlights to the lead. UX can draft ahead, but the lead signs it and presents it. That's how the data becomes theirs.</p>
+  </div>
+</section>
+
+<!-- 06 -->
+<section id="levers">
+  <div class="sec-h"><span class="sec-n">06</span><h2><span class="zh">抓手：由软到硬的四层</span><span class="en">Levers: four layers, soft to hard</span></h2></div>
+  <div class="body">
+  <p class="zh">先让它容易做，再让它被看见，最后才写进规则。一开始就硬压，lead 会把它当成又一个合规任务应付。</p>
+  <p class="en">Make it easy first, then visible, and only then write it into the rules. Push hard from day one and leads will treat it as one more compliance chore.</p>
+  <div class="stairs">
+    <div class="st"><div class="lv"><i class="on"></i><i></i><i></i><i></i></div><div class="w"><span class="zh">第 1 个月起</span><span class="en">From month 1</span></div><b><span class="zh">让它容易做</span><span class="en">Make it easy</span></b>
+      <ul><li><span class="zh">告警以 Jira 单和平台评论自己找上门，每张单只选一个决定。</span><span class="en">Alerts arrive as Jira tickets and comments; one decision per ticket.</span></li>
+      <li><span class="zh">UX 代做分析和方案，lead 只负责判断和拍板。</span><span class="en">UX does the analysis and proposals; the lead judges and decides.</span></li>
+      <li><span class="zh">先讲两个已发生的故事：约 300 次访问说明页、34 次权限申请只有 16 次提交，于是重做 Help &amp; Support；约 187 次跳回首页，于是把 About APEX 放进登录页。</span><span class="en">Lead with two real stories: ~300 visits to the access guide and only 16 of 34 access requests submitted led to a new Help &amp; Support; ~187 jumps back to Home put About APEX on the login page.</span></li></ul></div>
+    <div class="st"><div class="lv"><i class="on"></i><i class="on"></i><i></i><i></i></div><div class="w"><span class="zh">第 2 个月起</span><span class="en">From month 2</span></div><b><span class="zh">让它被看见</span><span class="en">Make it visible</span></b>
+      <ul><li><span class="zh">UX team lead 主持月度回顾，按 use case 点名，各 lead 自己讲；管理层每季度看一次。</span><span class="en">The UX team lead hosts the monthly review use case by use case; leads present. Management looks quarterly.</span></li>
+      <li><span class="zh">成绩单加一列"告警回应率"，和成功率放在一起。</span><span class="en">Add an "alert response rate" column next to success rate.</span></li>
+      <li><span class="zh">红线不罚。评价"越线后多快做了决定"，不是"越线多少次"。</span><span class="en">No penalty for red lines. Judge how fast a decision followed, not how often lines were crossed.</span></li></ul></div>
+    <div class="st"><div class="lv"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><div class="w"><span class="zh">第 3 个月起</span><span class="en">From month 3</span></div><b><span class="zh">用约定固定下来</span><span class="en">Lock it in an agreement</span></b>
+      <ul><li><span class="zh">UX 和每位 lead 定一页"体验约定"：红线阈值、回应时限、月度回顾出席。阈值由 lead 参与定，告警来了他才认账。</span><span class="en">A one-page experience agreement with each lead: thresholds, response time, review attendance. Leads help set thresholds, so they own the alerts.</span></li>
+      <li><span class="zh">连续两张单超期，由 UX team lead 和这位 lead 单独过一次。</span><span class="en">Two overdue tickets in a row trigger a 1:1 with the UX team lead.</span></li></ul></div>
+    <div class="st"><div class="lv"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><div class="w"><span class="zh">2027 年度目标</span><span class="en">2027 goal cycle</span></div><b><span class="zh">写进目标</span><span class="en">Write it into goals</span></b>
+      <ul><li><span class="guess"><span class="zh">猜测</span><span class="en">Assumption</span></span><span class="zh">最硬的抓手是把成功率目标写进 lead 的年度目标。这要管理层拍板，UX 只能提议。</span><span class="en">The hardest lever is putting the success target into the lead's annual goals. Management decides; UX can only propose.</span></li>
+      <li><span class="zh">前提是 12/21 基线 v1 已冻结，目标由 lead 自己定。</span><span class="en">Requires baseline v1 frozen on 21 Dec, with leads setting their own targets.</span></li></ul></div>
+  </div>
+  </div>
+</section>
+
+<!-- 07 -->
+<section id="measure">
+  <div class="sec-h"><span class="sec-n">07</span><h2><span class="zh">怎么知道机制跑起来了</span><span class="en">How we know the loop is working</span></h2></div>
+  <div class="body">
+  <p class="zh">只看体验指标不够，指标变好可能和 lead 无关，所以要单独衡量"闭环"本身。目标值是提案，试点两个月后再调。</p>
+  <p class="en">Experience metrics alone aren't enough, since they can improve for reasons unrelated to the lead. So we measure the loop itself. Targets are proposals, to be revisited after a two-month pilot.</p>
+  <div class="kpis">
+    <div class="kpi"><div class="v">≥ 80%</div><b><span class="zh">告警回应率</span><span class="en">Alert response rate</span></b><p><span class="zh">截止日前选了结果的 Jira 单 ÷ 全部红线单</span><span class="en">Tickets with an outcome by the due date ÷ all red-line tickets</span></p></div>
+    <div class="kpi"><div class="v">≥ 60%</div><b><span class="zh">告警准确率</span><span class="en">Alert accuracy</span></b><p><span class="zh">选"修"或"联系用户"的 ÷ 全部红线告警；太低就放宽红线</span><span class="en">"Fix" or "reach out" ÷ all red-line alerts; loosen lines if too low</span></p></div>
+    <div class="kpi"><div class="v" style="color:var(--ink-3)"><span class="zh">基线</span><span class="en x" style="display:inline">Baseline</span></div><b><span class="zh">闭环周期</span><span class="en">Loop cycle time</span></b><p><span class="zh">告警发出 → 改进上线的天数中位数，先测基线</span><span class="en">Median days from alert to shipped fix; measure first</span></p></div>
+    <div class="kpi"><div class="v">100%</div><b><span class="zh">有前后对比的改进</span><span class="en">Fixes with before/after</span></b><p><span class="zh">上线 4 周后有指标对比的 ÷ 已上线改进</span><span class="en">Fixes with a metric comparison 4 weeks after launch ÷ shipped fixes</span></p></div>
+    <div class="kpi"><div class="v">100%<small><span class="zh">第 3 月</span><span class="en">month 3</span></small></div><b><span class="zh">lead 亲自写的本月要点</span><span class="en">Highlights written by leads</span></b><p><span class="zh">lead 自己写的 use case 数 ÷ 已接入的 use case 数</span><span class="en">Use cases with lead-written highlights ÷ onboarded use cases</span></p></div>
+  </div>
+  </div>
+</section>
+
+<!-- 08 -->
+<section id="rollout">
+  <div class="sec-h"><span class="sec-n">08</span><h2><span class="zh">落地：先让 NII lead 跑通一个完整闭环</span><span class="en">Rollout: get one full loop working with the NII lead first</span></h2></div>
+  <div class="body">
+  <p class="zh">不要一次推给所有 lead。先找一个愿意当范例的 lead，用他的故事去说服其他人。</p>
+  <p class="en">Don't roll out to every lead at once. Find one lead willing to be the example, and use their story to bring the others in.</p>
+  <div class="road">
+    <div class="rd-i now"><div class="d"><b><span class="zh">12 月</span><span class="en">Dec</span></b>2026</div><div class="rail"></div><div class="c"><span class="dd">DEC 2026</span><b><span class="zh">做评论区和建单，红线只观察</span><span class="en">Build comments and ticketing; red lines observe only</span></b><span class="zh">平台先做 use case 视图下的评论区和 Jira API 建单。5 条红线先只标给 UX team 看，不建单。在 12/11 首次业务汇报上介绍这套机制。</span><span class="en">Build the per-use-case comment thread and Jira API ticketing. The 5 red lines flag to the UX team only, no tickets. Introduce the model at the first business readout on 11 Dec.</span></div></div>
+    <div class="rd-i"><div class="d"><b><span class="zh">1 月</span><span class="en">Jan</span></b>12/21 →</div><div class="rail"></div><div class="c"><span class="dd">21 DEC → JAN</span><b><span class="zh">NII 试点</span><span class="en">NII pilot</span></b><span class="zh">基线 v1 冻结后定 NII 的阈值，由 UX 确认后给 NII lead 建单。NII lead 和 UX 一起定体验约定，第一次在月度回顾上讲三句话。</span><span class="en">After baseline v1 freezes, set NII thresholds; tickets go to the NII lead after UX confirms. The NII lead and UX agree the experience agreement, and the lead gives their first three-sentence update at the monthly review.</span></div></div>
+    <div class="rd-i"><div class="d"><b><span class="zh">2 月</span><span class="en">Feb</span></b>2027</div><div class="rail"></div><div class="c"><span class="dd">FEB 2027</span><b><span class="zh">交出第一个闭环案例，其他 lead 接入</span><span class="en">First closed-loop case; other leads join</span></b><span class="zh">一张单从越线、决定、改进到前后对比全部走完，这也是 UX Metric 产品视频镜头 5 缺的真实案例。用它把 lead 名单上的其他人拉进来。</span><span class="en">One ticket goes all the way from crossing to decision to fix to before/after. That's also the real case missing from shot 5 of the UX Metric video. Use it to bring the rest of the lead list in.</span></div></div>
+    <div class="rd-i"><div class="d"><b>Q1</b><span class="zh">末</span><span class="en">end</span></div><div class="rail"></div><div class="c"><span class="dd">END Q1</span><b><span class="zh">再接 PO 和开发，改成自动建单</span><span class="en">Add PO and engineering; fully automatic tickets</span></b><span class="zh">告警准确率稳定后去掉 UX 确认这一步；lead 选"修"的单直接转给 PO，上线后平台自动做前后对比。</span><span class="en">Once alert accuracy is stable, drop the UX confirmation step. "Fix" tickets go straight to the PO, and the platform runs the before/after automatically after launch.</span></div></div>
+    <div class="rd-i"><div class="d"><b>2027</b></div><div class="rail"></div><div class="c"><span class="dd">2027</span><b><span class="zh">随统一 journey 推广到 IRRBB、BSP</span><span class="en">Extend to IRRBB and BSP with the unified journey</span></b><span class="zh">让 lead 主动申请下一个接入的 use case、Treasury 负责人拍板，把接入变成争取来的资源。新 use case 接入时自带 lead、红线和回应时限。</span><span class="en">Leads apply for the next onboarding slot and the Treasury head decides, so joining becomes a resource people compete for. Each new use case arrives with a lead, red lines and a response time.</span></div></div>
+  </div>
+  </div>
+</section>
+
+<!-- 09 -->
+<section id="portal">
+  <div class="sec-h"><span class="sec-n">09</span><h2><span class="zh">MVP2：APEX Experience Portal</span><span class="en">MVP2: the APEX Experience Portal</span></h2></div>
+  <div class="body">
+  <p class="zh">把 behavior data insight、user monthly report 和 experience monthly letter 放进同一个 portal，管理的对象从"一个数据平台"变成整个 APEX experience。三样东西按节奏分成三层，每层的结论都能点进下一层的证据；入口按角色和 use case 组织，不按产物类型。</p>
+  <p class="en">Bring behavior data insight, the user monthly report and the experience monthly letter into one portal, so the scope moves from "a data platform" to the whole APEX experience. The three become layers by cadence, and every finding links to the evidence in the layer below. Entry points are organised by role and use case, not by artefact type.</p>
+  <figure>
+    <svg class="zh" viewBox="0 0 760 548" role="img" aria-label="一个 portal，三层内容逐层链到证据" font-size="13" font-family="inherit">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink-3)"/></marker></defs>
+      <text x="24" y="34" font-size="15" font-weight="600" style="fill:var(--ink)">一个 portal，三层内容逐层链到证据</text>
+      <g fill="none" style="stroke:var(--ink-3)" stroke-width="1.25">
+        <path d="M132 112V136" marker-end="url(#a2)"/><path d="M368 112V136" marker-end="url(#a2)"/><path d="M604 112V124H520V136" marker-end="url(#a2)"/>
+        <path d="M480 256V272" marker-end="url(#a2)"/><path d="M480 352V368" marker-end="url(#a2)"/>
+        <path d="M544 216H584" marker-end="url(#a2)"/><path d="M544 312H584" marker-end="url(#a2)"/><path d="M544 408H584" marker-end="url(#a2)"/>
+      </g>
+      <g><rect x="24" y="56" width="216" height="56" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="132" y="80" text-anchor="middle" font-weight="600" style="fill:var(--ink)">use case lead</text>
+        <text x="132" y="100" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">我的 use case：三层都在一页</text></g>
+      <g><rect x="260" y="56" width="216" height="56" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="368" y="80" text-anchor="middle" font-weight="600" style="fill:var(--ink)">UX team</text>
+        <text x="368" y="100" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">全部告警、分诊、超期单</text></g>
+      <g><rect x="496" y="56" width="216" height="56" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="604" y="80" text-anchor="middle" font-weight="600" style="fill:var(--ink)">管理层</text>
+        <text x="604" y="100" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">全局视图 + 每月 letter</text></g>
+      <rect x="24" y="136" width="536" height="328" rx="12" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25" stroke-dasharray="4 4"/>
+      <text x="40" y="160" font-weight="600" style="fill:var(--ink)">APEX Experience Portal</text>
+      <g><rect x="40" y="176" width="504" height="80" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="56" y="200" font-size="14" font-weight="600" style="fill:var(--ink)">叙事层 · Experience monthly letter</text>
+        <text x="56" y="220" font-size="11.5" style="fill:var(--ink-3)">每月 · 给管理层和更广的用户</text>
+        <text x="56" y="240" font-size="11.5" style="fill:var(--ink)">挑 1–2 个闭环故事：发现了什么、改了什么、结果怎样</text></g>
+      <g><rect x="40" y="272" width="504" height="80" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="56" y="296" font-size="14" font-weight="600" style="fill:var(--ink)">月度层 · User monthly report</text>
+        <text x="56" y="316" font-size="11.5" style="fill:var(--ink-3)">每月 · 每个 use case 一页</text>
+        <text x="56" y="336" font-size="11.5" style="fill:var(--ink)">留存 · 成功率 · 错误率 · 告警处理 · lead 的三句话</text></g>
+      <g><rect x="40" y="368" width="504" height="80" rx="10" style="fill:var(--accent-soft);stroke:var(--accent)" stroke-width="2"/>
+        <text x="56" y="392" font-size="14" font-weight="600" style="fill:var(--ink)">实时层 · Behavior data insight</text>
+        <text x="56" y="412" font-size="11.5" style="fill:var(--ink-3)">实时 · UX team + lead</text>
+        <text x="56" y="432" font-size="11.5" style="fill:var(--ink)">红线告警 · 评论区 · 行为明细 · Jira 单状态</text></g>
+      <text x="472" y="268" text-anchor="end" font-size="11.5" style="fill:var(--ink-3)">每个结论点进下一层</text>
+      <text x="584" y="160" font-weight="600" style="fill:var(--ink)">推送出去</text>
+      <g><rect x="584" y="192" width="152" height="48" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="660" y="220" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">邮件发出 letter</text></g>
+      <g><rect x="584" y="288" width="152" height="48" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="660" y="316" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">月度回顾上投屏</text></g>
+      <g><rect x="584" y="384" width="152" height="48" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="660" y="412" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">Jira 单 + 评论 @lead</text></g>
+      <rect x="24" y="480" width="712" height="44" rx="10" style="fill:var(--tint);stroke:var(--ink-3)" stroke-width="1.25"/>
+      <text x="380" y="506" text-anchor="middle" font-size="12.5" style="fill:var(--ink)">同一个数据源：埋点事件 + 审计日志 + 月度底表（API 已接通）</text>
+    </svg>
+    <svg class="en" viewBox="0 0 760 548" role="img" aria-label="One portal, three layers, each linked to its evidence" font-size="13" font-family="inherit">
+      <defs><marker id="a2e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink-3)"/></marker></defs>
+      <text x="24" y="34" font-size="15" font-weight="600" style="fill:var(--ink)">One portal, three layers, each linked to its evidence</text>
+      <g fill="none" style="stroke:var(--ink-3)" stroke-width="1.25">
+        <path d="M132 112V136" marker-end="url(#a2e)"/><path d="M368 112V136" marker-end="url(#a2e)"/><path d="M604 112V124H520V136" marker-end="url(#a2e)"/>
+        <path d="M480 256V272" marker-end="url(#a2e)"/><path d="M480 352V368" marker-end="url(#a2e)"/>
+        <path d="M544 216H584" marker-end="url(#a2e)"/><path d="M544 312H584" marker-end="url(#a2e)"/><path d="M544 408H584" marker-end="url(#a2e)"/>
+      </g>
+      <g><rect x="24" y="56" width="216" height="56" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="132" y="80" text-anchor="middle" font-weight="600" style="fill:var(--ink)">use case lead</text>
+        <text x="132" y="100" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">My use case: 3 layers, 1 page</text></g>
+      <g><rect x="260" y="56" width="216" height="56" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="368" y="80" text-anchor="middle" font-weight="600" style="fill:var(--ink)">UX team</text>
+        <text x="368" y="100" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">All alerts, triage, overdue</text></g>
+      <g><rect x="496" y="56" width="216" height="56" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="604" y="80" text-anchor="middle" font-weight="600" style="fill:var(--ink)">Management</text>
+        <text x="604" y="100" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">Global view + monthly letter</text></g>
+      <rect x="24" y="136" width="536" height="328" rx="12" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25" stroke-dasharray="4 4"/>
+      <text x="40" y="160" font-weight="600" style="fill:var(--ink)">APEX Experience Portal</text>
+      <g><rect x="40" y="176" width="504" height="80" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="56" y="200" font-size="14" font-weight="600" style="fill:var(--ink)">Narrative · Experience monthly letter</text>
+        <text x="56" y="220" font-size="11.5" style="fill:var(--ink-3)">Monthly · for management and wider users</text>
+        <text x="56" y="240" font-size="11.5" style="fill:var(--ink)">1–2 loop stories: what we found, what changed, the result</text></g>
+      <g><rect x="40" y="272" width="504" height="80" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="56" y="296" font-size="14" font-weight="600" style="fill:var(--ink)">Monthly · User monthly report</text>
+        <text x="56" y="316" font-size="11.5" style="fill:var(--ink-3)">Monthly · one page per use case</text>
+        <text x="56" y="336" font-size="11.5" style="fill:var(--ink)">Retention · Success · Errors · Alert handling · Lead's 3 lines</text></g>
+      <g><rect x="40" y="368" width="504" height="80" rx="10" style="fill:var(--accent-soft);stroke:var(--accent)" stroke-width="2"/>
+        <text x="56" y="392" font-size="14" font-weight="600" style="fill:var(--ink)">Live · Behavior data insight</text>
+        <text x="56" y="412" font-size="11.5" style="fill:var(--ink-3)">Real time · UX team + lead</text>
+        <text x="56" y="432" font-size="11.5" style="fill:var(--ink)">Red-line alerts · Comments · Behavior detail · Jira status</text></g>
+      <text x="472" y="268" text-anchor="end" font-size="11.5" style="fill:var(--ink-3)">Each finding links to the layer below</text>
+      <text x="584" y="160" font-weight="600" style="fill:var(--ink)">Pushed out</text>
+      <g><rect x="584" y="192" width="152" height="48" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="660" y="220" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">Letter sent by email</text></g>
+      <g><rect x="584" y="288" width="152" height="48" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="660" y="316" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">Shown at monthly review</text></g>
+      <g><rect x="584" y="384" width="152" height="48" rx="10" fill="none" style="stroke:var(--ink-3)" stroke-width="1.25"/>
+        <text x="660" y="412" text-anchor="middle" font-size="11.5" style="fill:var(--ink)">Jira ticket + @lead</text></g>
+      <rect x="24" y="480" width="712" height="44" rx="10" style="fill:var(--tint);stroke:var(--ink-3)" stroke-width="1.25"/>
+      <text x="380" y="506" text-anchor="middle" font-size="12.5" style="fill:var(--ink)">One data source: tracking events + audit logs + monthly sheet (API live)</text>
+    </svg>
+    <figcaption><span class="zh">APEX Experience Portal · 3 类入口、三层内容、一个数据源</span><span class="en">APEX Experience Portal · 3 entry points, 3 layers, 1 data source</span></figcaption>
+  </figure>
+  <p class="zh">letter 里的故事链到月报里的数字，月报里的数字链到实时数据和对应的 Jira 单。这样 letter 是闭环的最后一步，而不是一篇单独的宣传稿。</p>
+  <p class="en">Stories in the letter link to numbers in the monthly report, and those numbers link to live data and the matching Jira tickets. That makes the letter the last step of the loop rather than a standalone promo piece.</p>
+  <div class="tw"><table>
+    <thead><tr><th><span class="zh">层</span><span class="en">Layer</span></th><th><span class="zh">读者</span><span class="en">Readers</span></th><th><span class="zh">更新</span><span class="en">Cadence</span></th><th><span class="zh">谁来写</span><span class="en">Author</span></th><th><span class="zh">MVP2 做到哪</span><span class="en">MVP2 scope</span></th></tr></thead>
+    <tbody>
+      <tr><td><span class="zh">实时层</span><span class="en">Live · Behavior data insight</span></td><td><span class="zh">UX team、lead</span><span class="en">UX team, leads</span></td><td><span class="zh">实时</span><span class="en">Real time</span></td><td><span class="zh">平台自动</span><span class="en">Platform, automatic</span></td><td><span class="zh">红线、评论区、Jira 单状态接进来</span><span class="en">Red lines, comments and Jira status wired in</span></td></tr>
+      <tr><td><span class="zh">月度层</span><span class="en">Monthly · User monthly report</span></td><td><span class="zh">lead、UX team lead</span><span class="en">Leads, UX team lead</span></td><td><span class="zh">每月</span><span class="en">Monthly</span></td><td><span class="zh">数字平台自动出，三句话 lead 写</span><span class="en">Numbers automatic; the lead writes the 3 lines</span></td><td><span class="zh">每个 use case 一页，替代现在的导入底表</span><span class="en">One page per use case, replacing today's imported sheet</span></td></tr>
+      <tr><td><span class="zh">叙事层</span><span class="en">Narrative · Experience monthly letter</span></td><td><span class="zh">管理层、更广的用户</span><span class="en">Management, wider users</span></td><td><span class="zh">每月</span><span class="en">Monthly</span></td><td><span class="zh">UX 写，引用月报</span><span class="en">UX writes, citing the report</span></td><td><span class="zh">在 portal 里归档和阅读，邮件照发</span><span class="en">Archived and read in the portal; email continues</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3><span class="zh">MVP2 的边界</span><span class="en">MVP2 scope</span></h3>
+  <ul>
+    <li><span class="zh"><b>先做</b>：use case 页（三层合一）、全局视图（四象限 + 各 use case 回应率）、letter 归档页，以及三层之间的链接。</span><span class="en"><b>Build first:</b> the use case page (all three layers), the global view (quadrant plus response rates), the letter archive, and the links between layers.</span></li>
+    <li><span class="zh"><b>半自动</b>：月报的数字由平台自动出，lead 的三句话和 letter 正文仍由人写。</span><span class="en"><b>Semi-automatic:</b> report numbers are generated; the lead's three lines and the letter are still written by people.</span></li>
+    <li><span class="zh"><b>暂不做</b>：自动生成文字。<span class="guess">猜测</span>letter 先只面向管理层，对更广用户开放等权限方案定了再做。</span><span class="en"><b>Not yet:</b> auto-generated text. <span class="guess">Assumption</span>The letter starts with management only; opening it more widely waits on an access plan.</span></li>
+    <li><span class="zh"><b>推送不变</b>：告警继续走 Jira 和评论，letter 继续发邮件。portal 是它们共同的落点，不是又一个要人主动去看的地方。</span><span class="en"><b>Push stays the same:</b> alerts still go through Jira and comments, the letter still goes by email. The portal is where they all land, not one more place people must remember to visit.</span></li>
+  </ul>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="open">
+  <div class="sec-h"><span class="sec-n">10</span><h2><span class="zh">需要确认的问题</span><span class="en">Open questions</span></h2></div>
+  <div class="body">
+  <ul class="checks">
+    <li><span class="zh">建单用哪个 Jira 项目？平台有没有调用 Jira API 的权限？谁来做评论区和建单功能？</span><span class="en">Which Jira project do tickets go into? Does the platform have Jira API access? Who builds comments and ticketing?</span></li>
+    <li><span class="zh">NII 的 lead 是不是最愿意当范例的人？</span><span class="en">Is the NII lead the most willing to be the example?</span></li>
+    <li><span class="zh">季度汇报给哪位管理层看？Global Head of Treasury 是否愿意 sponsor Q4 KPI？</span><span class="en">Which executive sees the quarterly readout? Would the Global Head of Treasury sponsor the Q4 KPI?</span></li>
+  </ul>
+  </div>
+</section>
+
+</main>
+</div>
+<footer><span class="zh">APEX · UX team · 内部材料，请通过内部渠道传递 · 本文件离线运行</span><span class="en">APEX · UX team · Internal, share via internal channels only · Works offline</span></footer>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  // language
+  var btns=[].slice.call(document.querySelectorAll('.seg button'));
+  function setLang(l){
+    root.dataset.lang=l; root.lang=(l==='en')?'en':'zh-CN';
+    btns.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===l?'true':'false');});
+    try{localStorage.setItem('apex-lang',l);}catch(e){}
+  }
+  var saved='bi'; try{saved=localStorage.getItem('apex-lang')||'bi';}catch(e){}
+  setLang(saved);
+  btns.forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.set);});});
+  // theme
+  var tb=document.getElementById('theme');
+  function dark(){return root.dataset.theme? root.dataset.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;}
+  tb.addEventListener('click',function(){root.dataset.theme=dark()?'light':'dark';});
+  // toc
+  var links=[].slice.call(document.querySelectorAll('nav.toc a'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'));});
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var i=secs.indexOf(e.target);links.forEach(function(l,j){l.classList.toggle('on',i===j);});}});},{rootMargin:'-30% 0px -60% 0px'});
+    secs.forEach(function(s){if(s)io.observe(s);});
+  }
+})();
+</script>
+</body>
+</html>
